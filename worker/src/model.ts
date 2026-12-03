@@ -13,6 +13,7 @@ import { mathErrors, renderMarkdown } from "./markdown.ts";
 import { MathPublishError } from "./math.ts";
 import { mathFailures, withMathFailures } from "./math-render.ts";
 import { annotateGenerated, applyGeneratedWrappers, parseScopes, stripToOutput, TkPublishError, unresolvedScopes } from "./tk.ts";
+import { PRIVATE_TAINT_REASON } from "./private-access.ts";
 import { CommentPublishError, parseComments, sameOutsideComments, type CommentRange } from "./comments.ts";
 import { recordPublishInteractions } from "./interactions.ts";
 import { applyVersionAgreement, composeStubCite, composeTransclusionCite, parseStoredStub } from "./stub.ts";
@@ -159,6 +160,9 @@ export function settingsFromMap(map: Record<string, string>): Settings {
     reader_order: map.reader_order === "newest" ? "newest" : "pace-layered",
     // Seen counts as read unless the owner chose otherwise (session 79).
     reader_mark_read: map.reader_mark_read === "opened" || map.reader_mark_read === "never" ? map.reader_mark_read : "seen",
+    agentic_driver: map.agentic_driver === "resident" || map.agentic_driver === "off" ? map.agentic_driver : "external",
+    agentic_hidden: map.agentic_hidden === "on",
+    agentic_frequency: map.agentic_frequency === "hourly" || map.agentic_frequency === "weekly" ? map.agentic_frequency : "daily",
     // The owner may call the tab anything: "Daily digest", "My briefing" (Venkat, session 77).
     agentic_title: map.agentic_title?.trim() || "Agentic feed",
     // Default on: an existing deployment's behaviour must not change under it.
@@ -383,11 +387,12 @@ function publishedProvenance(item: ItemRow, working: string, ranges: CommentRang
  * pre-flight (tangling-plan §2.1) raises here whatever the real publish would,
  * before any new item is minted. Everything up to the final batch only reads.
  */
-export function publish(db: D1Database, item: ItemRow, note: string | null, ourOrigin?: string, noteGenerated = false, opts: { dryRun?: boolean } = {}): Promise<number> {
-  return withMathFailures(() => publishScoped(db, item, note, ourOrigin, noteGenerated, opts.dryRun === true));
+/** `restricted`: the caller may not see private things, so a hidden item it names resolves as unknown (private-access.ts). */
+export function publish(db: D1Database, item: ItemRow, note: string | null, ourOrigin?: string, noteGenerated = false, opts: { dryRun?: boolean; restricted?: boolean } = {}): Promise<number> {
+  return withMathFailures(() => publishScoped(db, item, note, ourOrigin, noteGenerated, opts.dryRun === true, opts.restricted === true));
 }
 
-async function publishScoped(db: D1Database, item: ItemRow, note: string | null, ourOrigin: string | undefined, noteGenerated: boolean, dryRun: boolean): Promise<number> {
+async function publishScoped(db: D1Database, item: ItemRow, note: string | null, ourOrigin: string | undefined, noteGenerated: boolean, dryRun: boolean, restricted: boolean): Promise<number> {
   const now = nowIso();
   const version = item.version + 1;
   const kind = await authoredKind(db, item);
@@ -452,10 +457,10 @@ async function publishScoped(db: D1Database, item: ItemRow, note: string | null,
   // where a label has already been through markdown and escaping once.
   // Token sequence is global, so the maps merge.
   const linkErrors: TransclusionRefError[] = [];
-  const links = withMentionCards(await resolveInternalLinks(db, annotated.text, normalizedOrigin(origin)), handles.cards);
+  const links = withMentionCards(await resolveInternalLinks(db, annotated.text, normalizedOrigin(origin), () => null, restricted), handles.cards);
   linkErrors.push(...links.errors);
   const { docs: blockLinks, errors: blockErrors } = await resolveBlockLinks(annotated, async (md) =>
-    withMentionCards(await resolveInternalLinks(db, md, normalizedOrigin(origin)), handles.cards),
+    withMentionCards(await resolveInternalLinks(db, md, normalizedOrigin(origin), () => null, restricted), handles.cards),
   );
   linkErrors.push(...blockErrors);
   if (linkErrors.length) throw new TransclusionResolveError(linkErrors);
@@ -465,7 +470,7 @@ async function publishScoped(db: D1Database, item: ItemRow, note: string | null,
   let contentHtml: string;
   let transclusionsJson: string | null = null;
   if (kind === "thread") {
-    const resolved = await resolveTransclusions(db, links.text, item.id, annotated);
+    const resolved = await resolveTransclusions(db, links.text, item.id, annotated, restricted);
     if (resolved.errors.length) throw new TransclusionResolveError(resolved.errors);
     contentHtml = spliceLinks(applyGeneratedWrappers(resolved.html, annotated));
     // §5.9 / decision #30: every **remote** entry carries its frozen human
@@ -507,6 +512,10 @@ async function publishScoped(db: D1Database, item: ItemRow, note: string | null,
   if (origin) contentHtml = absolutizeHtml(contentHtml, normalizedOrigin(origin));
 
   const generated: ScopeProvenance[] = scopes.map((_, i) => provenanceCache[i]).filter((p): p is ScopeProvenance => p != null);
+  // A public version may not carry words drawn from a private item (sealed-content-build-plan
+  // §1 0f, laws 4 and 5): the server-written mark decides, with one answer whatever became of
+  // the source. Raising or discarding the source, or editing the markers away, does not clear it.
+  if (item.private_taint === 1) throw new TkPublishError([{ at: 0, reason: PRIVATE_TAINT_REASON }]);
   const generatedJson = generated.length ? JSON.stringify(generated) : null;
 
   // §2.2 version agreement: a stub's citation takes the version actually
@@ -533,8 +542,8 @@ async function publishScoped(db: D1Database, item: ItemRow, note: string | null,
   const shown = JSON.stringify(visibleMedia(await listMediaForItem(db, item.id), contentHtml).map((m) => m.id));
   const committed = await db.batch([
     db.prepare(
-      "INSERT INTO versions (item_id, version, content_md, content_html, content_hash, published_at, note, transclusions, generated_json, stub_of, stub_cite, note_generated, kind, links_json) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM items WHERE id = ? AND revision = ?",
-    ).bind(item.id, version, strippedMd, contentHtml, hash, now, note, transclusionsJson, generatedJson, stubJson, citeJson, note && noteGenerated ? 1 : 0, kind, linksJson, item.id, item.revision),
+      "INSERT INTO versions (item_id, version, content_md, content_html, content_hash, published_at, note, transclusions, generated_json, stub_of, stub_cite, note_generated, kind, links_json, source_md, source_provenance_json) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(content_md, ?), COALESCE(tk_provenance_json, '[]') FROM items WHERE id = ? AND revision = ?",
+    ).bind(item.id, version, strippedMd, contentHtml, hash, now, note, transclusionsJson, generatedJson, stubJson, citeJson, note && noteGenerated ? 1 : 0, kind, linksJson, strippedMd, item.id, item.revision),
     // Rows still attached at the write, so a removal racing the publish wins.
     db.prepare("INSERT INTO version_media (item_id, version, media_id) SELECT ?, ?, m.id FROM json_each(?) s JOIN media m ON m.id = s.value WHERE m.item_id = ? AND EXISTS (SELECT 1 FROM items WHERE id = ? AND revision = ?)")
       .bind(item.id, version, shown, item.id, item.id, item.revision),
@@ -593,7 +602,8 @@ export async function publishPrivately(db: D1Database, item: ItemRow, note: stri
   // reference stays literal, since a private version refuses nothing.
   const working = parseComments(authoredText(item.content_md)).text;
   const text = stripToOutput(working, parseScopes(working).scopes).text;
-  const links = await resolveInternalLinks(db, text, normalizedOrigin(ourOrigin ?? (await getSettings(db)).site_url), (err) => escapeHtml(err.directive));
+  // A private publish needs owner:private, so its caller sees the notebook.
+  const links = await resolveInternalLinks(db, text, normalizedOrigin(ourOrigin ?? (await getSettings(db)).site_url), (err) => escapeHtml(err.directive), false);
   const html = await withMathFailures(async () => applyInternalLinks(renderMarkdown(links.text), links));
   const version = (await db.prepare("SELECT COALESCE(MAX(version), 0) + 1 AS next FROM private_versions WHERE item_id = ?").bind(item.id).first<{ next: number }>())!.next;
   const committed = await db.batch([
@@ -633,21 +643,20 @@ export class RestoreVersionError extends Error {}
  * number go backwards (importer invariant #18b, which would read a regression
  * as a suspected history rewrite).
  *
- * `tk_provenance_json` is cleared, not carried: published `content_md` is
- * TK-stripped (publish() writes the bare output), so a restored copy has zero
- * scopes, and the provenance cache is positionally aligned to scope order —
- * keeping it would misattribute generation records to scopes that no longer
- * exist.
+ * Restoring an older version gives back its published `content_md`, which is
+ * TK-stripped (publish() writes the bare output), so `tk_provenance_json` is
+ * cleared: the cache is positionally aligned to scope order, and the restored
+ * copy has no scopes for it to describe.
  *
  * Restoring the **current** version is "discard changes", and there the
- * working copy becomes that version whole: its attachments and stub citation
- * come back too
- * (publish version-agrees the citation, §2.2, so the published one can be
- * ahead of the working copy's), and the copy is clean again — unless the
- * version disclosed generated text, whose provenance a restore cannot carry
- * back (`holdsPublishedWords`). Before this, discard left `dirty` set and the
- * old citation in place, so a stub whose quote had moved on showed
- * "unpublished changes" that neither discard nor publish could clear.
+ * working copy becomes that version whole and clean: the working copy it was
+ * published from (`source_md`, with its `[TK]` scopes, and their provenance,
+ * migration 0063), its attachments and its stub citation (publish
+ * version-agrees the citation, §2.2, so the published one can be ahead of the
+ * working copy's). Before 0063 a version kept only its stripped text, so
+ * discard lost the scopes (studio#184). Such a version still gives back that
+ * text, and stays dirty if it disclosed generated text: republishing the
+ * stripped text would drop the disclosure (`holdsPublishedWords`).
  */
 export async function restoreVersion(db: D1Database, item: ItemRow, version: number): Promise<void> {
   const row = await getVersion(db, item.id, version);
@@ -656,6 +665,8 @@ export async function restoreVersion(db: D1Database, item: ItemRow, version: num
     throw new RestoreVersionError(`v${version} is a withdrawal endcap and has no content to restore`);
   }
   const discard = version === item.version;
+  // Since 0063 every version records its provenance cache (see the discard below).
+  const sourced = row.source_provenance_json != null;
   // All three statements see the same source state in one transaction. Do not
   // detach attachments if an edit or publication invalidated the caller's read.
   const guard = "id = ? AND revision = ?";
@@ -666,8 +677,16 @@ export async function restoreVersion(db: D1Database, item: ItemRow, version: num
     // A prior detach retains the media row and bytes for its published versions.
     db.prepare(`UPDATE media SET item_id = ? WHERE id IN (SELECT media_id FROM version_media WHERE item_id = ? AND version = ?) AND EXISTS (SELECT 1 FROM items WHERE ${guard})`)
       .bind(item.id, item.id, version, ...expected),
-    db.prepare(`UPDATE items SET content_md = ?, tk_provenance_json = NULL, stub_of = CASE WHEN ? THEN ? ELSE stub_of END, dirty = ?, revision = revision + 1 WHERE ${guard}`)
-      .bind(row.content_md, discard ? 1 : 0, row.stub_of, discard && !row.generated_json ? 0 : 1, ...expected),
+    // Discard gives back the working copy as published, scopes and provenance and all,
+    // clean (studio#184). Since 0063 every version records its provenance cache, and its
+    // source only where that differs from the published text. A version from before
+    // 0063 recorded neither: its published text comes back, clean unless that version
+    // disclosed generated text, which a republish of the stripped text would drop.
+    // The private mark goes with the copy it marked (plan §1 0f law 4): a public version was
+    // never published from a tainted copy (law 5), so the provenance it gives back names no
+    // private source.
+    db.prepare(`UPDATE items SET content_md = ?, tk_provenance_json = ?, private_taint = 0, stub_of = CASE WHEN ? THEN ? ELSE stub_of END, dirty = ?, revision = revision + 1 WHERE ${guard}`)
+      .bind(discard ? row.source_md ?? row.content_md : row.content_md, discard && sourced ? row.source_provenance_json : null, discard ? 1 : 0, row.stub_of, discard && (sourced || !row.generated_json) ? 0 : 1, ...expected),
   ]);
   if (!results[2].meta.changes) throw new ItemRevisionConflict(item.id, item.revision);
 }

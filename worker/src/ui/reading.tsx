@@ -324,11 +324,12 @@ function Body({ html, url, l0, onMore }: { html: string; url?: string; l0: boole
     </>
   );
 }
+// A draft (only the hopper lens lists one) has no version yet: a link, quote or fork of it fails at publish.
 function canLink(entry: Reading) {
   return (
     !entry.l0 &&
     (entry.own
-      ? !entry.withdrawn
+      ? !entry.withdrawn && !entry.own.draft
       : !entry.withdrawn || entry.imported?.pinnedVersionRetained != null)
   );
 }
@@ -339,9 +340,9 @@ function canQuote(entry: Reading) {
 function entryParts(entry: Reading) {
   const imported = entry.imported;
   const id = entry.own?.id || imported!.remoteId;
-  // A private item has no public page (decision #94), so no link to one.
+  // A private item has no public page (decision #94), and a draft none yet, so no link to one.
   const url = entry.own
-    ? !entry.withdrawn && !entry.own.private
+    ? !entry.withdrawn && !entry.own.private && !entry.own.draft
       ? `${location.origin}${mount}/${entry.kind === 'thread' ? 't' : 'f'}/${id}/`
       : undefined
     : imported?.sourceUrl || undefined;
@@ -611,7 +612,8 @@ function useEntryActions({
           label: 'add author to address book',
           onSelect: () => void authorSeed(imported).then(addAuthorContact),
         },
-        (imported || entry.own) && {
+        // Only a published item can be placed (setReadingPlacement), so not a draft.
+        (imported || (entry.own && !entry.own.draft)) && {
           key: 'placement',
           icon: inBackground ? '↑' : '↓',
           label: inBackground ? 'move to Foreground' : 'move to Background',
@@ -723,6 +725,7 @@ function Byline({ entry, a, onOpen, children }: { entry: Reading; a: EntryAction
       {children}
       <span className="badge">{entry.kind}</span>
       {entry.own?.private ? <span className="badge badge-line" title="only you can see this">private</span> : null}
+      {entry.own?.draft ? <span className="badge badge-line" title="not published yet">draft</span> : null}
       {entry.l0 ? <span className="badge badge-line">legacy rss</span> : null}
       {why ? <span className="badge badge-line badge-why" title={inBackground ? 'why this is in Background' : 'kept in view: the note claims a smaller change than was made'}>{why}</span> : null}
       <SourceName entry={entry} lens={lensSearch} />
@@ -820,7 +823,7 @@ function EntryBar({ entry, a }: { entry: Reading; a: EntryActions }) {
       ) : null}
       {imported || entry.own ? (
         <>
-          {entry.own?.private ? null : <Button
+          {entry.own?.private || entry.own?.draft ? null : <Button
             className="act"
             data-action="stub"
             data-sub={imported?.subscriptionId ?? OWN_SUB}
@@ -1278,8 +1281,16 @@ function Article({ entry, actions, origin }: { entry: Reading; actions: Actions;
   const content = useMemo(() => splitTitle(entry.contentHtml, entry.l0), [entry.contentHtml, entry.l0]);
   return (
     <article className="entry reading-article" data-key={entry.key}>
-      <div className="entry-in">
+      <div className="entry-in article-byline">
         <Byline entry={entry} a={a} />
+      </div>
+      {/* The actions lead a full view (Venkat, session 87): below a long body
+          they were a scroll away. The history they open sits with them. */}
+      <EntryBar entry={entry} a={a} />
+      {a.imported && !entry.l0 && a.historyOpen ? (
+        <History sub={a.imported.subscriptionId} id={a.id} />
+      ) : null}
+      <div className="entry-in article-main">
         <Tomb entry={entry} />
         <ChangeLead entry={entry} opened />
         <EntryTitle title={content.title} url={a.url} as="h2" className="entry-title article-title" />
@@ -1288,10 +1299,6 @@ function Article({ entry, actions, origin }: { entry: Reading; actions: Actions;
         <CopiesElsewhere entries={entry.imported?.syndication} />
         <BurstParts entry={entry} open />
       </div>
-      {a.imported && !entry.l0 && a.historyOpen ? (
-        <History sub={a.imported.subscriptionId} id={a.id} />
-      ) : null}
-      <EntryBar entry={entry} a={a} />
       <EntrySheetSlot sheet={a.extensionSheet} close={a.closeExtensionSheet} />
     </article>
   );
@@ -1605,7 +1612,10 @@ function LensBar({ sub, hopper, sources }: { sub?: string; hopper?: string; sour
   const bar = useRef<HTMLDivElement>(null);
   const tab = isFeed(lens) ? 'all' : lens;
   // The owner names the Agentic feed tab (session 77): "Daily digest", "My briefing".
-  const agenticTitle = useSettings()?.agenticTitle || LENS_LABELS.agentic;
+  const settings = useSettings();
+  const agenticTitle = settings?.agenticTitle || LENS_LABELS.agentic;
+  // With the feed off, the owner may hide its tab (session 90).
+  const tabs = READING_TABS.filter((value) => value !== 'agentic' || !(settings?.agenticDriver === 'off' && settings.agenticHidden));
   // On a phone the bar scrolls sideways; keep the chosen tab in view.
   useEffect(() => {
     const el = bar.current?.querySelector<HTMLElement>('[aria-checked=true]');
@@ -1628,7 +1638,7 @@ function LensBar({ sub, hopper, sources }: { sub?: string; hopper?: string; sour
   return (
     <>
       <ToggleGroup ref={bar} className="lens-bar" aria-label="reading tabs" value={[tab]}>
-        {READING_TABS.map((value) => (
+        {tabs.map((value) => (
           <Toggle
             key={value}
             className={value === 'agentic' ? 'seg-dashed' : undefined}

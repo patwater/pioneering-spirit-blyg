@@ -17,7 +17,7 @@ This repository runs [Pioneering Spirit](https://pioneeringspirit.xyz) as a [Bly
 ```
 
 - `worker/` is a verbatim copy of a [Blygger Studio](https://github.com/blygger/blygger-studio) release (pinned in `upstream.json`). It provides the public blyg, the private **studio** editor at `/studio` (a React app that is compiled when you install), the documented owner API at `/api`, subscriptions to other blygs, transclusion, and TK (AI) generation. It is never edited here, so upgrades are a clean overwrite.
-- `server-ext/` is the Worker's entry point: a thin wrapper that adds the owner API Blygger Desktop needs (bearer-token auth, JSON reads, reading list, AI provenance, read-state sync, and translation of the legacy write routes that Studio 0.9 removed) and hands everything else to `worker/` unchanged. See `server-ext/README.md`.
+- `server-ext/` is the Worker's entry point: a thin wrapper that adds the owner API Blygger Desktop needs (bearer-token auth for the older Windows port, JSON reads, reading list, read-state sync, and translation of the legacy write routes that Studio 0.9 removed), redirects the retired workers.dev address, and hands everything else to `worker/` unchanged. See `server-ext/README.md`.
 - `wrangler.jsonc` holds everything specific to this deployment: the root mount, the `blyg.pioneeringspirit.xyz` custom domain, the database, the media bucket, and the static archive.
 - `blyg.settings.json` holds the site identity and the AI style prompt as code.
 - `corpus/` is the library you write in dialogue with: the Paragraph export, *A New California Dream*, Stag Hunt, and anything else.

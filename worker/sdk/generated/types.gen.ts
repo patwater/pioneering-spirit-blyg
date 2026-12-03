@@ -49,6 +49,10 @@ export type Capabilities = {
         media: string;
     };
     operations: Array<string>;
+    /**
+     * The scopes this access holds; the owner's own session holds every scope. Without owner:private, private items are left out of every list and answer 404 by id, so a client must not take their absence for deletion.
+     */
+    scopes: Array<string>;
     extensions: Array<{
         name: string;
         declared: boolean;
@@ -98,6 +102,10 @@ export type GenerationProvenance = {
     sources: Array<GenerationSource>;
     model?: string;
     at?: string;
+    /**
+     * The output drew on a private item: the working copy reads like a private item and publishes only privately.
+     */
+    private?: true;
     [key: string]: unknown;
 };
 
@@ -187,6 +195,18 @@ export type Settings = {
      * Owner instructions for changelog summaries: the public-page and reader summaries, and a change note drafted with "summarize full history to date".
      */
     changelogSummaryPrompt: string;
+    /**
+     * Who writes the default Agentic feed: external, an outside agent with a token (PUT /agentic/default; the default); resident, the built-in digest (blygger-spec docs/agentic-digest-plan.md); or off, no Agentic feed.
+     */
+    agenticDriver: 'off' | 'external' | 'resident';
+    /**
+     * With agenticDriver off, hide the Agentic feed tab in Reading.
+     */
+    agenticHidden: boolean;
+    /**
+     * How often the built-in digest is written: on the hour, daily at 07:00, or Mondays at 07:00, in the owner's timezone.
+     */
+    agenticFrequency: 'hourly' | 'daily' | 'weekly';
     /**
      * The owner's name for the Agentic feed tab ("Daily digest", "My briefing"), at most 40 characters; also the heading of each edition's thread. Empty restores "Agentic feed".
      */
@@ -489,11 +509,40 @@ export type AgenticEdition = {
 };
 
 export type AgenticResolvedEntry = AgenticEntry & {
-    entry: ReadingEntry;
+    entry?: ReadingEntry;
+    /**
+     * For a mention: the verified receipt, as the receiver stored it.
+     */
+    receipt?: {
+        sourcePage: string | null;
+        sourceOrigin: string | null;
+        sourceId: string | null;
+        sourceKind: string | null;
+        /**
+         * How the source answers: stub, transclusion or fork.
+         */
+        relation: string | null;
+        author: string | null;
+        verifiedAt: string | null;
+        /**
+         * The owner's item it answers.
+         */
+        targetItemId: string;
+    };
+    /**
+     * For a remote entry: the met origin, as the last discovery saw it.
+     */
+    site?: {
+        title: string | null;
+        /**
+         * Listed in the blygger.com directory.
+         */
+        listed: boolean;
+    };
 };
 
 /**
- * The reading entry the reference resolves to, as GET /reading returns it.
+ * For sub and remoteId: the reading entry the reference resolves to, as GET /reading returns it.
  */
 export type ReadingEntry = {
     key: string;
@@ -513,6 +562,10 @@ export type ReadingEntry = {
          * Published privately: this is the latest private version, which no public route serves.
          */
         private?: true;
+        /**
+         * A draft in a hopper, listed only under the hopper lens: this is its working copy.
+         */
+        draft?: true;
     };
     imported?: {
         subscriptionId: string;
@@ -581,11 +634,28 @@ export type AgenticEntry = {
     /**
      * The subscription the entry is held under, or "~own" for one of the owner's own items (as Saved names entries).
      */
-    sub: string;
+    sub?: string;
     /**
      * The item's id: the own item's id, else the imported item's remote id.
      */
-    remoteId: string;
+    remoteId?: string;
+    /**
+     * Instead of sub and remoteId: a verified mention receipt's id, from a blyg the reader may not follow. It resolves only while the receipt is verified, and is drawn from what the receiver stored (source page, author, relation).
+     */
+    mention?: string;
+    /**
+     * Instead of sub and remoteId: an item on a blyg the reader does not hold, read live when opened. It resolves only when the built-in digest's last discovery met that origin (in the blygger.com directory or the reading).
+     */
+    remote?: {
+        /**
+         * The blyg's origin.
+         */
+        origin: string;
+        /**
+         * The item's id on that blyg.
+         */
+        id: string;
+    };
     /**
      * The version the assistant judged. Shown so a reader can tell when the item has moved on since.
      */
@@ -1285,7 +1355,7 @@ export type ListAuthorizationsResponse = ListAuthorizationsResponses[keyof ListA
 export type CreateAuthorizationData = {
     body: {
         name: string;
-        scope: Array<'owner:read' | 'owner:draft' | 'owner:publish' | 'owner:manage' | 'reading:state'>;
+        scope: Array<'owner:read' | 'owner:private' | 'owner:draft' | 'owner:publish' | 'owner:manage' | 'reading:state'>;
         resource: 'api' | 'mcp';
     };
     path?: never;
@@ -1656,7 +1726,6 @@ export type ListItemsResponse = ListItemsResponses[keyof ListItemsResponses];
 
 export type CreateItemData = {
     body?: {
-        provenance?: Array<GenerationProvenance | null>;
         contentMd?: string;
         kind?: 'fragment' | 'thread';
         stubOf?: VersionReference | {
@@ -1922,6 +1991,14 @@ export type GetItemResponses = {
          */
         publishedMedia: Array<Media>;
         published: Version | null;
+        /**
+         * The hoppers this item is a member of. A public one shows the item on its page and feed once the item is public.
+         */
+        hoppers: Array<{
+            id: string;
+            name: string;
+            public: boolean;
+        }>;
     };
 };
 
@@ -1929,7 +2006,6 @@ export type GetItemResponse = GetItemResponses[keyof GetItemResponses];
 
 export type UpdateItemData = {
     body: {
-        provenance?: Array<GenerationProvenance | null>;
         contentMd?: string;
         kind?: 'fragment' | 'thread';
         stubOf?: VersionReference | {
@@ -3164,6 +3240,18 @@ export type UpdateSettingsData = {
          */
         changelogSummaryPrompt?: string;
         /**
+         * Who writes the default Agentic feed: external, an outside agent with a token (PUT /agentic/default; the default); resident, the built-in digest (blygger-spec docs/agentic-digest-plan.md); or off, no Agentic feed.
+         */
+        agenticDriver?: 'off' | 'external' | 'resident';
+        /**
+         * With agenticDriver off, hide the Agentic feed tab in Reading.
+         */
+        agenticHidden?: boolean;
+        /**
+         * How often the built-in digest is written: on the hour, daily at 07:00, or Mondays at 07:00, in the owner's timezone.
+         */
+        agenticFrequency?: 'hourly' | 'daily' | 'weekly';
+        /**
          * The owner's name for the Agentic feed tab ("Daily digest", "My briefing"), at most 40 characters; also the heading of each edition's thread. Empty restores "Agentic feed".
          */
         agenticTitle?: string;
@@ -4147,7 +4235,7 @@ export type GetShelfResponse = GetShelfResponses[keyof GetShelfResponses];
 export type PutShelfData = {
     body: {
         /**
-         * The whole list, in order (at most 50). Replaces the stored list. An entry that does not resolve (an unknown subscription, an item not held under it, a withdrawn own item, an imported tombstone with no retained pin) is dropped quietly, never refused, and a repeated entry keeps its first position; the response is what was stored.
+         * The whole list, in order (at most 1000). Replaces the stored list. An entry that does not resolve (an unknown subscription, an item not held under it, a withdrawn own item, an imported tombstone with no retained pin) is dropped quietly, never refused, and a repeated entry keeps its first position; the response is what was stored. For a token without owner:private, entries it cannot see keep their places, and anything past the ceiling comes off the end of its own list.
          */
         entries: Array<ShelfEntry>;
         /**
@@ -4532,7 +4620,7 @@ export type ListAgenticFeedsError = ListAgenticFeedsErrors[keyof ListAgenticFeed
 
 export type ListAgenticFeedsResponses = {
     /**
-     * The agentic feeds in the owner's order. One, `default`, until the Studio offers more (blygger-spec docs/agentic-feed-plan.md §3.3).
+     * The agentic feeds in the owner's order. One, `default`, until the Studio offers more (blygger-spec docs/agentic-feed-plan.md §3.3). Every Agentic route needs owner:private (and the write owner:manage too): an edition may name any own item, so the feed is notebook access.
      */
     200: {
         feeds: Array<{
@@ -4702,6 +4790,77 @@ export type PutAgenticResponses = {
 };
 
 export type PutAgenticResponse = PutAgenticResponses[keyof PutAgenticResponses];
+
+export type RegenerateAgenticData = {
+    body?: never;
+    path: {
+        feed: string;
+    };
+    query?: never;
+    url: '/agentic/{feed}/regenerate';
+};
+
+export type RegenerateAgenticErrors = {
+    /**
+     * Request failed
+     */
+    400: ApiError;
+    /**
+     * Request failed
+     */
+    401: ApiError;
+    /**
+     * Request failed
+     */
+    403: ApiError;
+    /**
+     * Request failed
+     */
+    404: ApiError;
+    /**
+     * Request failed
+     */
+    405: ApiError;
+    /**
+     * Request failed
+     */
+    409: ApiError;
+    /**
+     * Request failed
+     */
+    413: ApiError;
+    /**
+     * Request failed
+     */
+    415: ApiError;
+    /**
+     * Request failed
+     */
+    422: ApiError;
+    /**
+     * Request failed
+     */
+    429: ApiError;
+    /**
+     * Request failed
+     */
+    500: ApiError;
+    /**
+     * Request failed
+     */
+    502: ApiError;
+};
+
+export type RegenerateAgenticError = RegenerateAgenticErrors[keyof RegenerateAgenticErrors];
+
+export type RegenerateAgenticResponses = {
+    /**
+     * Success
+     */
+    200: AgenticEdition & unknown;
+};
+
+export type RegenerateAgenticResponse = RegenerateAgenticResponses[keyof RegenerateAgenticResponses];
 
 export type ListContactsData = {
     body?: never;
@@ -7417,6 +7576,10 @@ export type SearchResponses = {
     200: {
         items: Array<{
             id: string;
+            /**
+             * Set on a private item (the notebook), listed only for the owner session and tokens holding owner:private.
+             */
+            private?: true;
             excerpt: string;
             /**
              * The text a `[[id]]` link to this item shows: its opening heading, else a short quoted excerpt. Written as the label by the picker (0.4 §10.1).

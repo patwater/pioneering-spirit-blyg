@@ -61,6 +61,7 @@ export const zCapabilities = z.object({
         media: z.string()
     }),
     operations: z.array(z.string()),
+    scopes: z.array(z.string()),
     extensions: z.array(z.object({
         name: z.string(),
         declared: z.boolean(),
@@ -101,7 +102,8 @@ export const zGenerationSource = z.union([
 export const zGenerationProvenance = z.object({
     sources: z.array(zGenerationSource),
     model: z.string().optional(),
-    at: z.string().optional()
+    at: z.string().optional(),
+    private: z.literal(true).optional()
 }).catchall(z.unknown());
 
 export const zItem = z.object({
@@ -201,6 +203,17 @@ export const zSettings = z.object({
         'summary'
     ]),
     changelogSummaryPrompt: z.string(),
+    agenticDriver: z.enum([
+        'off',
+        'external',
+        'resident'
+    ]),
+    agenticHidden: z.boolean(),
+    agenticFrequency: z.enum([
+        'hourly',
+        'daily',
+        'weekly'
+    ]),
     agenticTitle: z.string(),
     readerMarkRead: z.enum([
         'seen',
@@ -353,7 +366,7 @@ export const zEntryBackground = z.object({
 });
 
 /**
- * The reading entry the reference resolves to, as GET /reading returns it.
+ * For sub and remoteId: the reading entry the reference resolves to, as GET /reading returns it.
  */
 export const zReadingEntry = z.object({
     key: z.string(),
@@ -369,7 +382,8 @@ export const zReadingEntry = z.object({
         withdrawn: z.boolean(),
         updated: z.string(),
         contentHtml: z.string(),
-        private: z.literal(true).optional()
+        private: z.literal(true).optional(),
+        draft: z.literal(true).optional()
     }).optional(),
     imported: z.object({
         subscriptionId: z.string(),
@@ -396,8 +410,13 @@ export const zReadingEntry = z.object({
 });
 
 export const zAgenticEntry = z.object({
-    sub: z.string().min(1).max(128),
-    remoteId: z.string().min(1).max(256),
+    sub: z.string().min(1).max(128).optional(),
+    remoteId: z.string().min(1).max(256).optional(),
+    mention: z.string().min(1).max(128).optional(),
+    remote: z.object({
+        origin: z.url().max(2048),
+        id: z.string().min(1).max(256)
+    }).strict().optional(),
     version: z.int().gt(0).optional(),
     headline: z.string().min(1).max(200).optional(),
     summary: z.string().min(1).max(2000).optional(),
@@ -412,7 +431,21 @@ export const zAgenticEntry = z.object({
 }).strict();
 
 export const zAgenticResolvedEntry = zAgenticEntry.and(z.object({
-    entry: zReadingEntry
+    entry: zReadingEntry.optional(),
+    receipt: z.object({
+        sourcePage: z.string().nullable(),
+        sourceOrigin: z.string().nullable(),
+        sourceId: z.string().nullable(),
+        sourceKind: z.string().nullable(),
+        relation: z.string().nullable(),
+        author: z.string().nullable(),
+        verifiedAt: z.string().nullable(),
+        targetItemId: z.string()
+    }).optional(),
+    site: z.object({
+        title: z.string().nullable(),
+        listed: z.boolean()
+    }).optional()
 }).strict());
 
 export const zAgenticEdition = z.object({
@@ -935,6 +968,7 @@ export const zCreateAuthorizationBody = z.object({
     name: z.string().min(1).max(100),
     scope: z.array(z.enum([
         'owner:read',
+        'owner:private',
         'owner:draft',
         'owner:publish',
         'owner:manage',
@@ -1033,7 +1067,6 @@ export const zListItemsResponse = z.object({
 
 export const zCreateItemBody = z.union([
     z.object({
-        provenance: z.array(z.union([zGenerationProvenance, z.null()])).optional(),
         contentMd: z.string().optional(),
         kind: z.enum(['fragment', 'thread']).optional(),
         stubOf: z.union([
@@ -1132,11 +1165,15 @@ export const zGetItemResponse = z.object({
     })),
     media: z.array(zMedia),
     publishedMedia: z.array(zMedia),
-    published: zVersion.nullable()
+    published: zVersion.nullable(),
+    hoppers: z.array(z.object({
+        id: z.string(),
+        name: z.string(),
+        public: z.boolean()
+    }))
 });
 
 export const zUpdateItemBody = z.object({
-    provenance: z.array(z.union([zGenerationProvenance, z.null()])).optional(),
     contentMd: z.string().optional(),
     kind: z.enum(['fragment', 'thread']).optional(),
     stubOf: z.union([
@@ -1472,6 +1509,17 @@ export const zUpdateSettingsBody = z.object({
         'summary'
     ]).optional(),
     changelogSummaryPrompt: z.string().optional(),
+    agenticDriver: z.enum([
+        'off',
+        'external',
+        'resident'
+    ]).optional(),
+    agenticHidden: z.boolean().optional(),
+    agenticFrequency: z.enum([
+        'hourly',
+        'daily',
+        'weekly'
+    ]).optional(),
     agenticTitle: z.string().optional(),
     readerMarkRead: z.enum([
         'seen',
@@ -1683,7 +1731,7 @@ export const zGetShelfHeaders = z.object({
 export const zGetShelfResponse = zShelf;
 
 export const zPutShelfBody = z.object({
-    entries: z.array(zShelfEntry).max(50),
+    entries: z.array(zShelfEntry).max(1000),
     expectedRevision: z.int().gte(0)
 }).strict();
 
@@ -1738,7 +1786,7 @@ export const zListAgenticFeedsHeaders = z.object({
 });
 
 /**
- * The agentic feeds in the owner's order. One, `default`, until the Studio offers more (blygger-spec docs/agentic-feed-plan.md §3.3).
+ * The agentic feeds in the owner's order. One, `default`, until the Studio offers more (blygger-spec docs/agentic-feed-plan.md §3.3). Every Agentic route needs owner:private (and the write owner:manage too): an edition may name any own item, so the feed is notebook access.
  */
 export const zListAgenticFeedsResponse = z.object({
     feeds: z.array(z.object({
@@ -1775,6 +1823,15 @@ export const zPutAgenticPath = z.object({
  * Success
  */
 export const zPutAgenticResponse = zAgenticEdition;
+
+export const zRegenerateAgenticPath = z.object({
+    feed: z.string().min(1)
+});
+
+/**
+ * Success
+ */
+export const zRegenerateAgenticResponse = zAgenticEdition.and(z.unknown());
 
 export const zListContactsHeaders = z.object({
     'if-none-match': z.string().optional()
@@ -2363,6 +2420,7 @@ export const zSearchQuery = z.object({
 export const zSearchResponse = z.object({
     items: z.array(z.object({
         id: z.string(),
+        private: z.literal(true).optional(),
         excerpt: z.string(),
         label: z.string(),
         version: z.number(),

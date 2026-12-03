@@ -1,3 +1,4 @@
+import { privateItemHidden } from './private-access.ts';
 import { publicRetainedMediaSql, avatarMediaSql } from './media-retention.ts';
 import { authoredVersionKind } from './version-state.ts';
 import { WorkerEntrypoint } from 'cloudflare:workers';
@@ -40,6 +41,8 @@ import { receiveMention, verifyMention } from "./mentions/receive.ts";
 
 import { drainOutbound } from "./mentions/send.ts";
 import { drainImportedChanges } from "./background-model.ts";
+import { writeResidentDigest } from "./agentic-digest.ts";
+import { digestDue } from "./agentic-schedule.ts";
 import { pruneFailedInbound } from "./mentions/store.ts";
 import type { Env, Settings } from "./types.ts";
 import { FEED_PAGE_SIZE, WEBMENTION_PATH } from "./types.ts";
@@ -392,6 +395,8 @@ export function makeApp(mount: string) {
       const bearer = /^Bearer(?:\s|$)/i.test(c.req.header('authorization') ?? '');
       const access = bearer ? await verifyBearer(c.req.raw, c.env, 'api') : null;
       if (bearer ? !access?.scope.includes('owner:read') : !await verifySession(c.env, c.req.header('cookie'))) return c.notFound();
+      // Media attached to a private item is the notebook's, like the item (private-access.ts).
+      if (bearer && media.item_id && await privateItemHidden(c.env.DB, access, media.item_id)) return c.notFound();
     }
     const object = await c.env.MEDIA.get(media.r2_key);
     if (!object) return c.notFound();
@@ -481,7 +486,15 @@ export default {
     // Both jobs are idempotent: an install with both crons runs them twice.
     const at = new Date(controller.scheduledTime);
     if (at.getUTCHours() === 0 && at.getUTCMinutes() < 15) daily();
-    ctx.waitUntil(runScheduledPoll(env.DB, platformFetchFor(env)));
+    // The built-in digest, when chosen, after the poll has brought in what it reads. The cron knows its origin only from site_url.
+    ctx.waitUntil(runScheduledPoll(env.DB, platformFetchFor(env)).then(async () => {
+      const settings = await getSettings(env.DB);
+      const timeZone = settings.timezone || "UTC";
+      // Discovery reads the network, so it runs once a day, at the daily edition's tick, whatever the frequency.
+      if (settings.agentic_driver === "resident" && digestDue(settings.agentic_frequency, at, timeZone)) await writeResidentDigest(env.DB, Date.now(), siteOrigin(settings, "https://unknown.invalid/", ""), { discover: digestDue("daily", at, timeZone) ? platformFetchFor(env) : undefined });
+    }).catch(() => {
+      console.warn('Scheduled poll or digest failed');
+    }));
     // Background 4b: imported changes queued by earlier polls, judged a few at a
     // time under the AI budget. Not on the minute tick, which promises an
     // unchanged tick only two small D1 reads (test/polling-cache.oracle.test.ts).

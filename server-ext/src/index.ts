@@ -5,7 +5,6 @@
 //   1. bearer-token owner auth (BLYG_OWNER_TOKEN)          auth.ts
 //   2. owner JSON reads: items, one item, subscriptions    reads.ts
 //   3. reading, mentions, settings, hoppers                reads.ts
-//   4. client-recorded TK provenance                       provenance.ts
 //   5. read-state sync (optional)                          readstate.ts
 //   +  legacy write routes the studio removed in 0.9       compat.ts
 //
@@ -15,13 +14,15 @@
 //
 // Media de-duplication and removal were extensions too until studio 0.48 did
 // both itself, keeping every published version's attachments, so POST and
-// DELETE /api/media now reach the studio for every client.
+// DELETE /api/media now reach the studio for every client. Client-recorded TK
+// provenance (GET/PUT /api/items/:id/tk-provenance) went with studio 0.73,
+// which made provenance the server's alone: a client could otherwise clear an
+// item's private mark.
 
 import reference from "../../worker/src/index.ts";
 import { authenticate, withSession } from "./auth.ts";
 import { translateLegacy } from "./compat.ts";
 import { type Env, json } from "./http.ts";
-import { getProvenance, putProvenance } from "./provenance.ts";
 import { hoppers, listItems, listSubscriptions, mentions, oneItem, reading, settings } from "./reads.ts";
 import { postReads, putRead } from "./readstate.ts";
 import { canonicalRedirect } from "./redirect.ts";
@@ -32,8 +33,6 @@ const seg = "([^/]+)";
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/api\/items$/, (req, env) => listItems(req, env)],
   ["GET", new RegExp(`^/api/items/${seg}$`), (req, env, [id]) => oneItem(req, env, id)],
-  ["GET", new RegExp(`^/api/items/${seg}/tk-provenance$`), (_req, env, [id]) => getProvenance(env, id)],
-  ["PUT", new RegExp(`^/api/items/${seg}/tk-provenance$`), (req, env, [id]) => putProvenance(req, env, id)],
   ["GET", /^\/api\/subscriptions$/, (_req, env) => listSubscriptions(env)],
   ["GET", /^\/api\/reading$/, (req, env) => reading(req, env)],
   ["PUT", new RegExp(`^/api/reading/${seg}/${seg}/read$`), (req, env, [sub, rid]) => putRead(req, env, sub, rid)],
