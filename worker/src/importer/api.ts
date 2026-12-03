@@ -32,6 +32,7 @@ import {
 } from "./store.ts";
 import { getItem } from "../model.ts";
 import { setPlacement, type Placement } from "../background.ts";
+import { seesPrivate } from "../private-access.ts";
 
 
 function titleFromUrl(url: string): string {
@@ -230,6 +231,7 @@ const addHopperItemOperation = async (context: OperationContext, input: Operatio
   if (!hopper) return failure('not-found', { error: "hopper not found" });
   // One of the owner's own items: any that exists; the public page shows only published ones.
   if (input.path.sub === OWN_SUBSCRIPTION) {
+    // A hidden item reaches here as an id no item has (operation-runner.ts), so it answers as an unknown one.
     if (!(await getItem(context.env.DB, input.path.remoteId))) return failure('not-found', { error: "item not found" });
     await addHopperItem(context.env.DB, hopper.id, OWN_SUBSCRIPTION, input.path.remoteId);
     return success({ ok: true });
@@ -273,12 +275,14 @@ const markReadOperation = async (context: OperationContext, input: OperationInpu
 
 // The owner's choice of Background or Foreground for one reading entry
 // (src/background.ts). Only an entry the reader can show may be placed: an own
-// published or withdrawn item, or an item held under that subscription.
+// published, withdrawn or (to a caller who sees private) private item, or an
+// item held under that subscription. A private item the caller cannot see is
+// unknown (law 1).
 const setReadingPlacementOperation = async (context: OperationContext, input: OperationInput) => {
   const { source, sub, id, placement } = input.body as { source: "own" | "imported"; sub?: string; id: string; placement: Placement | null };
   const db = context.env.DB;
   const held = source === "own"
-    ? await db.prepare("SELECT 1 FROM items WHERE id = ? AND status IN ('public', 'withdrawn')").bind(id).first()
+    ? await db.prepare(`SELECT 1 FROM items WHERE id = ? AND status IN ('public', 'withdrawn'${seesPrivate(context.access) ? ", 'private'" : ''})`).bind(id).first()
     : sub ? await db.prepare("SELECT 1 FROM imported_items WHERE subscription_id = ? AND remote_id = ?").bind(sub, id).first() : null;
   if (!held) return failure('not-found', { error: source === "imported" && !sub ? "an imported entry needs its sub" : "no reading entry with that id" });
   const key = source === "own" ? "" : sub!;
