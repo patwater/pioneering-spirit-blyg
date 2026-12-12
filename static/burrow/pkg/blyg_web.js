@@ -176,6 +176,217 @@ export class Burrow {
         }
     }
     /**
+     * The blyg's answer to the edition's read. A failed read keeps what
+     * was shown and says so.
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    ag_read_answer(status, body) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_ag_read_answer(retptr, this.__wbg_ptr, status, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * The edition's read, when it's due: `{req}`, else `null` (the demo,
+     * a blyg that doesn't offer editions, offline, one in flight, or read
+     * in the last minute).
+     * @param {number} now_ms
+     * @returns {string}
+     */
+    ag_read_request(now_ms) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_ag_read_request(retptr, this.__wbg_ptr, now_ms);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Regenerate now: `{req}` (live), `{done}` (the demo, in place), or
+     * `{nothing}` (not offered, or one is out).
+     * @returns {string}
+     */
+    ag_regenerate() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_ag_regenerate(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * The blyg's answer to Regenerate now: `{done}`, or `{failed, settings}`
+     * (`settings`: read the settings again, the driver may have moved).
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    ag_regenerated(status, body) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_ag_regenerated(retptr, this.__wbg_ptr, status, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * `GET /api/settings` as read: who writes the feed, and the rest of
+     * the blyg's AI settings.
+     * @param {string} body
+     */
+    ag_set_settings(body) {
+        const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.burrow_ag_set_settings(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
+     * The blyg's answer to the save: the stored settings.
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    ag_settings_answer(status, body) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_ag_settings_answer(retptr, this.__wbg_ptr, status, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * The settings screen: `{known, live, title, driver, frequency,
+     * hidden, has: {title, driver, frequency, hidden}, keys, drivers,
+     * frequencies, externalHint, frequencyHint}`. A row shows only where
+     * the blyg has its key; the frequency only for the digest, the hide
+     * switch only while off.
+     * @returns {string}
+     */
+    ag_settings_form() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_ag_settings_form(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Save the screen's `{title?, driver?, frequency?, hidden?}`: `{req}`
+     * (live: a `PATCH /api/settings` of the keys that changed and no
+     * other), `{saved}` (the demo), `{nothing}` or `{error}`.
+     * @param {string} form_json
+     * @returns {string}
+     */
+    ag_settings_save(form_json) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(form_json, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_ag_settings_save(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * Reading lists the tab: hidden only while the feed is off and the
+     * owner chose to hide it.
+     * @returns {boolean}
+     */
+    ag_tab_shown() {
+        const ret = wasm.burrow_ag_tab_shown(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * What the tab draws: `{title, driver, regenerate, empty, settings,
+     * masthead, sections, error}`. `sections[].cards[]` are `{si, ei,
+     * kind: held|missing|mention|remote, headline, generated, byline,
+     * summary, reason, excerpt?, key?, page?, yourPost?, origin?, id?,
+     * subscribe?, also: [card]}`.
+     * @param {number} now_ms
+     * @returns {string}
+     */
+    ag_view(now_ms) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_ag_view(retptr, this.__wbg_ptr, now_ms);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * What one API answer means, as `{code, text, …}` (or `null` for 2xx).
      * @param {number} status
      * @param {string} body
@@ -1374,7 +1585,10 @@ export class Burrow {
         }
     }
     /**
-     * The publish sheet's ⏎. On the sample blyg only: nothing leaves the page.
+     * The publish sheet's ⏎. Live, `remote_publish` for the page to send;
+     * the sample blyg publishes at once (nothing leaves the page). ---
+     * private items --- with the visibility the sheet chose, if any, and
+     * refused when the blyg would refuse it (`parity::notebook`).
      * @param {string} note
      * @param {number} now_ms
      * @returns {string}
@@ -1507,6 +1721,17 @@ export class Burrow {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
         }
+    }
+    /**
+     * --- new notice --- The news has been told: count what comes in from
+     * the list as it stands now. `live.js` calls it when a refresh has
+     * finished, so the posts a start fills the list with are not news,
+     * and a notice is never shown twice for the same post. A browser that
+     * held a list from a last visit starts armed (`new_live`), so its
+     * first refresh says what came in while it was away.
+     */
+    reading_news_seen() {
+        wasm.burrow_reading_news_seen(this.__wbg_ptr);
     }
     /**
      * [`Burrow::reading_view`]'s first `limit` rows, with the unread count
@@ -2110,7 +2335,8 @@ export class Burrow {
     }
     /**
      * The Updates screen: `{loaded, error, can, canRefresh, canProbe,
-     * note, rows}`. `can`: the blyg lists stale threads at all.
+     * note, summary, rows}`. `can`: the blyg lists stale threads at all;
+     * `summary`: studio 0.77's line of counts, or null (then no sections).
      * @returns {string}
      */
     upd_view() {
@@ -2783,18 +3009,54 @@ export class Burrow {
         }
     }
     /**
-     * `POST …/publish` with the note's provenance (`noteGenerated`) and the
-     * change category Studio keeps privately (`changeCategory`).
+     * The publish sheet for the open post, as the blyg's default and the
+     * post decide it: `{heading, verb, button, note, offers_private,
+     * private_label, private_key}`, or `null` when there's no sheet.
+     * Opening it forgets any earlier choice of visibility.
+     * @returns {string}
+     */
+    w_publish_choice() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_w_publish_choice(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * The sheet's "Publish privately" (`private`), for the publish it
+     * starts next; anything else chooses nothing.
+     * @param {string} visibility
+     */
+    w_publish_choose(visibility) {
+        const ptr0 = passStringToWasm0(visibility, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.burrow_w_publish_choose(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
+     * `POST …/publish` with the note's provenance (`noteGenerated`), the
+     * change category Studio keeps privately (`changeCategory`) and, ---
+     * private items ---, the `visibility` the author chose in that action
+     * (Publish privately, Make public), if any.
      * @param {string} id
      * @param {string} note
      * @param {boolean} generated
      * @param {boolean} classified
      * @param {string | null} [category]
+     * @param {string | null} [visibility]
      * @returns {string}
      */
-    w_publish_request(id, note, generated, classified, category) {
-        let deferred4_0;
-        let deferred4_1;
+    w_publish_request(id, note, generated, classified, category, visibility) {
+        let deferred5_0;
+        let deferred5_1;
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
             const ptr0 = passStringToWasm0(id, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
@@ -2803,15 +3065,17 @@ export class Burrow {
             const len1 = WASM_VECTOR_LEN;
             var ptr2 = isLikeNone(category) ? 0 : passStringToWasm0(category, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
             var len2 = WASM_VECTOR_LEN;
-            wasm.burrow_w_publish_request(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, generated, classified, ptr2, len2);
+            var ptr3 = isLikeNone(visibility) ? 0 : passStringToWasm0(visibility, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            var len3 = WASM_VECTOR_LEN;
+            wasm.burrow_w_publish_request(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1, generated, classified, ptr2, len2, ptr3, len3);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred4_0 = r0;
-            deferred4_1 = r1;
+            deferred5_0 = r0;
+            deferred5_1 = r1;
             return getStringFromWasm0(r0, r1);
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export2(deferred4_0, deferred4_1, 1);
+            wasm.__wbindgen_export2(deferred5_0, deferred5_1, 1);
         }
     }
     /**
@@ -3275,6 +3539,29 @@ export class Burrow {
         }
     }
     /**
+     * Under an open post: `{served, on, placement, blyg, own, why}`.
+     * @param {string} key
+     * @returns {string}
+     */
+    wr_bg(key) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_bg(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * A Background action on the post `key`: `place` (to Background, or
      * back to Foreground), `clear` (the rules decide) or `blyg` (its whole
      * blyg). `{req}` to send, then `wr_bg_done`; `{error}` otherwise.
@@ -3300,29 +3587,6 @@ export class Burrow {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
-        }
-    }
-    /**
-     * Under an open post: `{served, on, placement, blyg, own, why}`.
-     * @param {string} key
-     * @returns {string}
-     */
-    wr_bg(key) {
-        let deferred2_0;
-        let deferred2_1;
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.burrow_wr_bg(retptr, this.__wbg_ptr, ptr0, len0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred2_0 = r0;
-            deferred2_1 = r1;
-            return getStringFromWasm0(r0, r1);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
         }
     }
     /**
@@ -3861,6 +4125,110 @@ export class Burrow {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * What a card or an open post may offer, as `{private, badge, note,
+     * raise, raise_tip, no_page}`.
+     * @param {string} key
+     * @returns {string}
+     */
+    wr_private(key) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_private(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * Make public, confirmed: a fresh publish at `visibility: "public"`,
+     * named in this action, so a default changed meanwhile can't turn it
+     * into another private version. Live, `remote_publish`; the demo
+     * publishes v1 at once.
+     * @param {string} key
+     * @param {number} now_ms
+     * @returns {string}
+     */
+    wr_raise(key, now_ms) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_raise(retptr, this.__wbg_ptr, ptr0, len0, now_ms);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * Make public, step one: live, `{req}` reads the item's collections
+     * (asked when the question is, so one changed a moment ago is named);
+     * the demo answers `{question, confirm}` at once.
+     * @param {string} key
+     * @returns {string}
+     */
+    wr_raise_begin(key) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_raise_begin(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * Make public, step two: the question, naming the public hoppers the
+     * item read says it's in. A failed read still asks, naming none.
+     * @param {string} key
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    wr_raise_question(key, status, body) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            const ptr1 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len1 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_raise_question(retptr, this.__wbg_ptr, ptr0, len0, status, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred3_0 = r0;
+            deferred3_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
         }
     }
     /**

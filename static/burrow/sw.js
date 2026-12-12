@@ -3,8 +3,8 @@
 // IndexedDB. serve.sh stamps BUILD and FILES at build time, so each build
 // gets a fresh cache and the old one is dropped once the new one is ready.
 
-const BUILD = 'fb2161fa00e9';
-const FILES = ["app.js","core.js","desk.js","env.js","fonts/et-book-bold-line-figures.ttf","fonts/et-book-display-italic-old-style-figures.ttf","fonts/et-book-roman-line-figures.ttf","hub.css","hub.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","index.html","keys.js","live.js","manifest.webmanifest","net.js","parity.js","phone.css","phone.js","pkg/blyg_web.js","pkg/blyg_web_bg.wasm","style.css","web-reading.css","web-reading.js","writing.css","writing.js"];
+const BUILD = 'da6382929a8f';
+const FILES = ["app.js","burrow.css","core.js","desk.js","env.js","fonts/et-book-bold-line-figures.ttf","fonts/et-book-display-italic-old-style-figures.ttf","fonts/et-book-roman-line-figures.ttf","hub.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","index.html","keys.js","live.js","manifest.webmanifest","net.js","parity.js","phone.js","pkg/blyg_web.js","pkg/blyg_web_bg.wasm","web-reading.js","writing.js"];
 const CACHE = `burrow-web-${BUILD}`;
 
 self.addEventListener('install', (e) => {
