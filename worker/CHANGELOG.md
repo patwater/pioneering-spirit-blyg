@@ -20,6 +20,272 @@ not have its own repo until session 26.
 
 ## Unreleased
 
+## 0.80.0 — Quote a passage from Reading; a blockquote button; reply links go to pages
+
+**Select a passage, then stub.** In Reading, on a card or in the full view,
+select text in a post and press **stub ↗**: the stub opens quoting just that
+passage, as `>` lines under `![[id]]`. With nothing selected it quotes the whole
+post, as before. The server checks the passage against the snapshot publish
+will check; if it can't be matched (a selection across a formula, or one that
+spans more than the post's text), the stub opens on the whole post with a note
+to choose the passage in the stub editor. This brings back what 0.31.0 took out,
+without its pill or menu row: the stub button reads the selection. The stub
+editor's own passage choosing is unchanged.
+
+**Blockquote button.** The editor's tool row has a blockquote button beside the
+code-block button. It puts `> ` before each selected line, or the caret's line,
+and pressed on lines that are all quoted it takes one level off. This is an
+ordinary quote, not a verified quote of an item: the button always leaves a
+blank line above the quote, so `>` lines can't attach to a `![[id]]` line above
+as a partial transclusion, and one below, so the next paragraph doesn't run
+into the quote. Refused inside a code block.
+
+**"In response to" links a page, not JSON.** A stub published for a post the
+node doesn't import (made through the API, or published before the next poll
+brought the post in) froze its citation link as the target's item document, so
+public pages sent readers to raw JSON. Seen on two blygs on 2026-12-12. When a
+stub names another blyg's item the node doesn't hold, the studio now reads that
+item's document once, in the background, and keeps its `page`; publish freezes
+the page into the citation. Already-published stubs keep their frozen citation
+on the wire (§5.9; pinned files never change), but this node's own HTML pages
+show the page once it is known.
+
+**Studio views render posts as written** (Jenna; Venkat). Wherever the studio
+showed a post's opening words, it flattened HTML to plain text and cut it at a
+character count: "Specs are for ~~insects~~ agents" read as "insects agents",
+10^6^ as 106, a formula printed twice, images vanished (an image-only post was
+"untitled"), and a thread's quoted block read as the poster's own words. None
+of those views had a reason to be plain text. They now render the post's own
+words as HTML, formatting, formulas and images included, clipped by height
+with CSS like a Reading card:
+- **Agentic feed cards**, the built-in digest's Happening conversations
+  included: the excerpt, and a headline (when the assistant wrote none) from
+  the first block of the poster's own words. A post that only quotes reads
+  "quoting {source}".
+- **Reading:** "in response to" excerpts (held, and read live from an unheld
+  target's blyg), and entry titles, which keep a heading's formatting.
+- **Search results and the `[[` picker**, searched words still marked.
+- **The compose page's list of your items**, the **"draws on"** line under a
+  generation scope, the **Signals** page, and the **peek** page's heading.
+
+Blocks quoted from other items are left out of excerpts everywhere: they are
+someone else's words. A post that is nothing but a quote keeps its quote.
+
+Plain text stays only where the destination is plain text: derived feed and
+page titles, meta descriptions, hopper feeds, the citation caption frozen into a
+published `stub_of`, the share sheet's text, and the browsing trail's stored
+labels. There, struck text, superscripts, subscripts, formulas and images stay
+visible as `~~…~~`, `^…^`, `~…~`, `$…$` and `[image: alt]`; pure emphasis is
+dropped. The quote-refresh flags' before-and-after diff compares text, as a diff
+should. Comparisons and partial-quote checks read plain text, unchanged.
+
+API (contract 7.7.0, SDK 0.33.0): `excerptHtml` beside `excerpt` on search
+items, `InResponseTo` and scope sources; `labelHtml` beside `label` on
+interactions and thumbs. Each is the item's own words as HTML from sanitized or
+locally rendered content, clipped with every element closed. The plain fields
+are unchanged.
+
+**Generation records after a restore** (0.79.1 regression). Restoring a
+version whose only scope carried no record, then saving text with no scopes,
+left the restored empty slot in the working copy's records, so the owner API
+showed `provenance: [null]` for a draft with no scopes. Nothing wrong was
+published. A readable save now clears empty slots; an unreadable one still
+moves nothing. Found by the `item-lifecycle` oracle's random seeds, and now
+one of its constructed histories.
+
+**Migrations:** `0074_remote_pages` (a studio-private table of learned pages;
+derived, so backups leave it out). Private contract 7.7.0, SDK 0.33.0.
+
+
+## 0.79.1 — Generated text stays marked when scopes move
+
+**A publish could mark the wrong words as generated** (#226, Aneesh Sathe). The
+studio remembered which `[TK]` scopes a model had written by their position, and
+nothing updated that when scopes moved. Typing, importing, deleting or moving a
+scope above a generated one could publish the author's own words as
+AI-generated and the model's words with no disclosure. Generating a second
+scope above the first lost the first one's record for good, its sources
+included.
+
+A record now follows its scope by what the scope says: its instruction and its
+output. Rewording generated text keeps it disclosed. A scope that is cut, or
+hidden while another is half-typed, keeps its record aside, so pasting or
+undoing brings the disclosure back. A scope replaced whole, instruction and
+output both, is a new scope with no record. Emptying a scope's output sets its
+record aside the same way, until those words come back.
+
+**If you have published a post with more than one `[TK]` scope**, check that
+the right text is marked. This release cannot recover a record that was already
+overwritten: discard to the published version, or regenerate, or mark the text
+with `[TK]impyrt=…[/TK]`.
+
+A stored record that cannot be read is set aside, and the scopes are read by
+position, instead of blocking every later save of that post.
+
+Oracle: `tk-provenance`.
+
+**Migrations:** `0073_tk_records` (one new column on `items`; no data change).
+Contract and SDK unchanged.
+
+## 0.79.0 — Stale Refs and quote refresh, and replies that say what they answer
+
+**In response to** (ROADMAP row 183). A stub (spec §10.6) names the one item
+it answers, and may quote none of it, so a one-line reply read in Reading
+looked like a non sequitur. Its card and its full view now lead with
+"↩ in response to …": the target's heading, or a quoted excerpt, when this node
+holds a copy (another subscription's item, or one of yours), and otherwise its
+id and blyg, opening on the peek page, read from its own origin. A reply to a
+web page names the page. **A reply that quotes nothing** also shows the opening
+of what it answers, about two lines: from this node's copy when it holds one,
+otherwise read from the target's own blyg when the card shows (one item,
+nothing stored). Some clients write stubs with no quote by default. A reply
+that quotes its target (a transclusion of it, or any blockquote) keeps just
+the link. Reading entries carry the target as `inResponseTo`, with `quoted`
+and `excerpt`.
+
+**Every entry has a full view.** The ⋯ sheet's first row is **open**, for a
+short post as for a long one; the byline date still opens it too.
+
+
+**Quote refresh** (ROADMAP row 170; blygger-spec `docs/quote-refresh-plan.md`
+§3, §9; decision #121). A housekeeping daemon re-bakes stale quotes: each run
+takes the public threads oldest live version first and republishes up to the
+per-run limit (default 25), each as an ordinary refresh with the generated note
+"Quotes refreshed: k". It never republishes a thread with unpublished edits or
+a blocked quote, and it holds back a thread that would send one origin more
+than 20 mentions in a run: one mention per item quoted, however often the
+thread quotes it. Each publication is planned once: if an import moves between
+the plan and the publish, the run plans that thread again, so the cap, the
+counts and the flags describe what was published. A withdrawn source whose
+retained version lacks the quoted passage blocks the thread rather than failing
+its publish. Settings → Housekeeping: *How often* (Run now only, hourly, every 6
+hours, daily at 07:00, Mondays at 07:00, in the owner's timezone; when the
+clocks go back, a run due in the repeated hour runs once) and *Re-bakes per
+run*. **New installs start daily** (setup lists it
+among what it turns on); **an upgraded node starts on Run now only** until the
+owner chooses, and the what's-new walk-through asks. Database-only: the
+importer keeps imports current, so a run never probes an origin.
+Each run records its **largest gap** between two consecutive publishes
+(`largestGapMs`, shown in the run list). Runs publish about a second apart, and
+readers count gaps of up to 15 s as one batch. The gap is a guided target, measured but
+not enforced (blygger-spec RFC-9).
+
+**The editorial queue** (§9.4). Every quote a run re-bakes leaves a flag with
+its text before and after, read from the two published versions, each quote
+of a source with its own passage (not judged yet: the decision model is the
+next step); every thread a run finds blocked goes on the editing backlog, at most
+once, and comes off by itself when the thread publishes or is withdrawn.
+Blocked quotes are named by class (source withdrawn, source gone, quoted
+passage removed, ambiguous source) and shown in the warn colour as editorial
+work, never as a failure. Three standard actions: **replace with a notice**
+(each blocked quote becomes one generated line saying a quotation stood there
+and why; the quoted words are dropped), **mark for editing**, and **withdraw**
+(one thread at a time). A notice replaces only the quote that is blocked:
+another passage quoted from the same source stays, and so do earlier notices;
+inside generated text the notice is plain words. It reads a quote as publish
+does, with comments to self removed first, so a note between a quote and its
+passage cannot leave the passage behind; the note is kept after the notice. It
+is refused if the thread was saved after it was read, puts the working copy
+back if its publish fails (unless a save has landed since), and is refused to an agent that cannot see a private working copy. Notices and
+marks work in bulk, one result per thread in the order given, a withdrawn
+thread in the selection included. Withdrawing from the queue tells quoted
+origins, as an ordinary withdrawal does.
+
+**Stale Refs** (was *Updates*; ROADMAP row 184, plan §8.4). The tab is renamed
+for what it lists: quotes whose sources changed after you published. It adds
+quote refresh (schedule, Run now, the last 30 runs), the flags with a word
+diff, and per-row and bulk actions on blocked threads. **Refresh All** first
+says what it will do (threads ready, the stale quotes they re-bake, threads
+that need your judgment, threads with unpublished edits left alone) and that
+it may take a while, and asks; then it runs once with no per-run limit, under
+the same per-blyg mention cap. **Every row has its own refresh**: it
+republishes that thread and says so, or says it needs your judgment (a blocked
+quote moves the thread to your queue; unpublished edits leave it alone). The
+latest outcome stays at the top of the page. The address stays `/updates`.
+
+**API**: `POST /quote-refresh/run` (optional body `{all}` for Refresh All, `{threads}` for one row),
+`GET /quote-refresh/runs`, `GET /editorial-queue`,
+`POST /editorial-queue/{id}/dismiss`, `POST /editorial-queue/actions`; settings
+`quoteRefresh` and `quoteRefreshLimit`; a new scope **`owner:editorial`** for an
+agent that works the queue without `owner:manage` (`docs/client-access.md`). A
+blocked thread's refresh 409 names each quote's `class`.
+
+**Stored bylines** (multi-author M1, blygger-spec `docs/multi-author-plan.md`
+§4): each version keeps the `author` it was published with, so a settings
+change no longer rewrites the byline of published or pinned documents.
+Versions published before this release are served as before.
+
+Oracles: `refresh-run`, `refresh-schedule` (with the Worker's scheduled entry
+point), `blocker-notice`, `editorial-queue`, and editorial action bodies in the
+REST and MCP permission suites; extended after Kyle Mathews's review.
+
+**The login and consent pages name the blyg.** The login page's heading is the
+blyg's title, with its address and "studio sign-in" beneath, and a line saying a
+client is asking for access when one is; the consent page says which blyg the
+grant is on. Both tab titles name the blyg. An owner with several blygs could not
+tell which one was asking (Venkat).
+
+**The AI-generated box on public pages lays out again** (ROADMAP row 187). Under
+"Drew on" each source is its own `<dd>`, and in a two-column grid the second one
+fell into the label column, so long source names widened the labels and squeezed
+every value to one character per line. Labels and values now keep their
+columns. Checked in Chromium on the reported page at 1280 and 390 pixels.
+
+**Upgrade requirement.** Install Node.js 22.24.0 or newer before upgrading
+Studio or installing the SDK.
+
+**Dependency updates.** Renovate groups routine upgrades into one pull request
+and limits automatic updates to Saturdays from midnight to 6 a.m. Pacific.
+OSV adds security alerts for direct dependencies.
+
+**Markdown links.** Republishing can drop autolinks for bare hosts with ports
+or shorten autolink destinations at Unicode punctuation. Include the URL scheme
+for a host with a port. Use explicit Markdown links for URLs that contain
+Unicode punctuation.
+
+**Migrations:** `0071_stored_bylines` (`versions.author_json`,
+`private_versions.author_json`, `items.author_id`), `0072_quote_refresh`
+(`quote_refresh_runs`, `editorial_queue`). Private contract 7.6.0
+(`ReadingEntry.inResponseTo`, the quote-refresh and editorial-queue operations,
+scope `owner:editorial`), SDK 0.32.0.
+
+## 0.78.2 — OAuth approval after signing in again
+
+**Approving a client after signing in to the studio again could fail** (#231,
+Kyle Mathews). Three faults in the hand-over from the studio's password sign-in
+to the OAuth provider:
+
+- **A new grant could take an old deadline.** A provider session left over from
+  an earlier sign-in dated the new grant from that sign-in. Once that deadline
+  passed, the owner approved access in the browser and the client still failed
+  to exchange its code. New grants now run 30 days from the current password
+  sign-in; grants made earlier keep their own deadlines.
+- **A remembered approval could be missed.** One sign-in read the clock twice,
+  for the studio cookie and the provider session; when the two readings fell in
+  different seconds, the next request did not find the approval just saved.
+  Both now use one sign-in time.
+- **Two approval tabs could not both finish.** Tabs that sent the same earlier
+  provider cookie before either response arrived now share one replacement
+  session, chosen in one D1 write, and each keeps its own approval and code. A
+  candidate session whose write did not save is removed; a retry reuses one
+  that did.
+
+Oracles: `auth-lifecycle-renewed-owner`, `oauth-validation-reauthentication`
+and `oauth-flow` (24 two-tab histories); see `docs/auth-oracles.md` § Renewed
+Studio sign-in.
+
+**CI: the Check time budget no longer counts runner queues** (#229). The
+`ci-time-budget` job measured Check from the run's creation, so Checks that
+started together (a Renovate batch, a merge and a follow-up push) queued for
+runners and failed the 22-minute budget with every test green. It now sums job
+run times along the slowest `needs` chain, read from the workflow files, and
+leaves queue time out: PR 227's 27m 56s contended run measures 13m 45s, its
+rerun alone 15m 00s. The script refuses what it cannot measure, such as a lane
+no run job matches, so a renamed job fails the step instead of counting as
+zero, and every failure is an `::error::` annotation. CI only.
+
+**Migrations:** none. Contract and SDK unchanged.
+
 ## 0.78.1 — OAuth from another site while signed in
 
 **A signed-in owner sent to authorize by a client on another site got a 500.**
@@ -39,7 +305,16 @@ any grant the owner approved recently) used to reach consent with no password,
 because the bridge accepted that session before the I02 check applied. It now
 asks for the password like any other cross-site arrival (Kyle Mathews' review).
 
-**Migrations:** none. Contract and SDK unchanged.
+**Also in this release: CI and the Reading ranking fence** (Kyle Mathews' #223).
+The full shelf and Reading mutation campaigns left the required Check and run
+on demand (`npm run test:oracles:shelf`, `test:oracles:reader`), and Check
+enforces a 22-minute wall-clock budget. Its migration resets the Reading
+ranking's fence when a Worker is replaced mid-publication, so no stale
+positions or cursors survive an upgrade.
+
+**Migrations:** `0069_reader_publication_fence` (data only: advances
+`reading_order_state`'s input fence and bumps the Reading revision; no schema
+change). Contract and SDK unchanged.
 
 ## 0.78.0 — Formatting, sized images, and better link previews
 

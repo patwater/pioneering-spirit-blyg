@@ -68,10 +68,12 @@ export interface ItemRow {
   /**
    * Working-copy-side cache of per-scope TK generation provenance (migration
    * 0005) — JSON array of `ScopeProvenance | null`, positionally aligned to
-   * the scope order in `content_md` as of the last /generate call. Not a
-   * wire artifact; see model.ts getTkProvenance and item-revision.ts installWorkingCopy.
+   * the scope order in `content_md`, as of the last save whose grammar could be
+   * read. Not a wire artifact; tk-records.ts keeps it aligned.
    */
   tk_provenance_json: string | null;
+  /** What each record was written for, so an edit cannot hand it to another scope (migration 0073, tk-records.ts). */
+  tk_records_json: string | null;
   /** Server-written private taint (migration 0065): 1 while the working copy holds text drawn from a private snapshot. */
   private_taint: number;
   /**
@@ -281,6 +283,8 @@ export interface VersionRow {
   /** The working copy this version was published from, `[TK]` scopes included, where it differs from `content_md` (else NULL), and its provenance cache, always set since migration 0065 (studio#184; NULL marks an older version). Studio-private. */
   source_md?: string | null;
   source_provenance_json?: string | null;
+  /** JSON `author` frozen at publish (migration 0071); null for a version published before bylines were stored. */
+  author_json?: string | null;
   /** JSON `LinkEntry[]` (migration 0048, §10.3a): the plain internal links this version resolved; null for none. */
   links_json: string | null;
 }
@@ -540,6 +544,10 @@ export interface Settings {
   agentic_frequency: "hourly" | "daily" | "weekly";
   /** The owner's name for the Agentic feed tab, also the heading of each edition's thread. */
   agentic_title: string;
+  /** How often the quote-refresh daemon runs (src/refresh-schedule.ts); manual is Run now only. */
+  quote_refresh: "manual" | "hourly" | "every-6-hours" | "daily" | "weekly";
+  /** Threads one quote-refresh run may republish (src/quote-refresh.ts REFRESH_LIMITS). */
+  quote_refresh_limit: 10 | 25 | 50 | 100 | 250;
   /**
    * Whether this blyg receives Webmentions (0.3 §15, which is **OPTIONAL at
    * every level**). When false the endpoint 404s, the manifest omits its

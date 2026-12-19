@@ -23,12 +23,40 @@ export const SINCE: Record<string, string> = {
   aiModelClassify: '0.72.0',
   changeCategoryInNote: '0.72.0',
   hopperFeeds: '0.72.0',
+  quoteRefresh: '0.78.0',
   // The step after Review that opens Discover.
   read: '0.72.0',
 };
 
 /** Per release, newest first: what changed for the owner, in a line each. */
 export const HIGHLIGHTS: { version: string; items: string[] }[] = [
+  {
+    version: '0.80.0',
+    items: [
+      'Select a passage in a post in Reading, then press stub ↗: the stub opens quoting just that passage. With nothing selected it quotes the whole post, as before.',
+      'A new blockquote button in the editor\'s tool row puts > before the selected lines: an ordinary quote, not a verified one. Press it again to take the quoting off.',
+      'A reply to a post your blyg has not imported now links "in response to" to the post\'s page, not its data file.',
+      'Excerpts across the studio (Agentic feed cards, in-response-to lines, search, the item list, signals) show posts as written: italics, strikes, superscripts, formulas and images, never the words a thread quotes from someone else.',
+    ],
+  },
+  {
+    version: '0.79.1',
+    items: [
+      'Text a model wrote stays marked as generated, and yours does not become marked, when you add, move or delete [TK] scopes around it. If you have published a post with more than one, check that the right text is marked.',
+    ],
+  },
+  {
+    version: '0.79.0',
+    items: [
+      'A reply now says what it answers: "in response to" leads its card and its full view in Reading, with the opening lines of that post when the reply quotes none of it.',
+      'Every post in Reading opens in full from its ⋯ menu, however short.',
+      'Quote refresh: the studio can re-bake stale quotes for you, a few threads a run, as ordinary republishes with a generated note. It is off on an upgraded blyg until you choose how often in Settings → Housekeeping; the Stale Refs tab shows how many quotes are waiting.',
+      'Every quote a run re-bakes is flagged on the Stale Refs tab with its old and new words, so you (or an agent with the new owner:editorial scope) can rewrite around it.',
+      'Threads blocked by a withdrawn or changed source are shown as editorial work, each with its reason and three standard actions: replace the quote with a notice, mark for editing, or withdraw.',
+      'Bylines are now stored with each version, so changing your name in Settings no longer rewrites what you published before.',
+      'Updates is now Stale Refs. Refresh All tells you what it will do and asks first, and every row has its own refresh, which either does it or tells you it needs your judgment.',
+    ],
+  },
   {
     version: '0.78.0',
     items: [

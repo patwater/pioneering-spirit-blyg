@@ -7,6 +7,7 @@
  * optional on-device reader is ocr.tsx), ⧉ copy + link and share…
  * (plain-text.ts), list filters, and the published banner.
  */
+import { BLOCKER_LABEL, blockerClass } from '../blockers.ts';
 import { createHopper, createItem, addHopperItem, uploadMedia } from './server-mutations.ts';
 import { shrinkImage } from './image-shrink.ts';
 import { DISCARD_LABELS, discardOffer } from './discard-offer.ts';
@@ -22,6 +23,7 @@ import { markImported, markImportedAround, parseScopes, previewStrip, scopesWith
 import { parseComments, withoutComments } from '../comments.ts';
 import { extractDirectives } from '../directives.ts';
 import { previewFromHtml } from '../preview.ts';
+import { excerptHtml, headingHtml, inlineHtml } from '../excerpt-html.ts';
 import { CHANGE_CATEGORIES, composeNote, noteIsGenerated, recategorize, type ChangeCategory } from '../change-category.ts';
 import type { GenerationSource, ListItemsResponses, Version } from '../../sdk/dist/browser.js';
 import { BlyggerApi, BlyggerApiError, unwrap } from '../../sdk/dist/browser.js';
@@ -51,6 +53,7 @@ import { HandlePicker } from './contacts.tsx';
 import { editSyndication } from './syndication.tsx';
 import { ownEntry, ownIds, Shelf, shelfLabel, toggleShelf, useShelf } from './shelf.tsx';
 import { applyEdit, breakEdit, codeBlockEdit, formulaEdit, indentEdit, onFormatKey } from './format-shortcuts.ts';
+import { blockquoteEdit } from './blockquote-edit.ts';
 import { BracketPicker } from './picker.tsx';
 import { MoreTools } from './more-tools.tsx';
 import { revealCaret, setTextAt } from './caret.ts';
@@ -62,7 +65,7 @@ import { insertLink, isUrl, linkToast } from './links.ts';
 import { itemTitle, permalink, plainText, textWithLink } from './plain-text.ts';
 import { OcrScan } from './ocr.tsx';
 import { addStubQuote, passageCount, quoteCount, stubQuoteForm, withStubQuote } from './stub-quote.ts';
-import { CodeBlock, EnterFocus, Formula, ExitFocus, Image as ImageIcon, IndentIn, IndentOut, LineBreak, LinkIcon, More, Scan, Sparkle, Swap } from './icons.tsx';
+import { CodeBlock, Quote, EnterFocus, Formula, ExitFocus, Image as ImageIcon, IndentIn, IndentOut, LineBreak, LinkIcon, More, Scan, Sparkle, Swap } from './icons.tsx';
 import { SearchBox, SearchResults, store, stored } from './search.tsx';
 import './authoring.css';
 
@@ -1471,18 +1474,23 @@ function ItemRow({
   // Bare [[id]] tokens are not prose: without them, is anything left?
   const prose = links ? previewFromHtml(renderMarkdown(stripped.text.replace(LINK, ''))) : own;
   const ownEmpty = !prose.title && !prose.body;
-  const [resolved, setResolved] = useState<ReturnType<typeof previewFromHtml> | null>(null);
+  const [resolved, setResolved] = useState<{ preview: ReturnType<typeof previewFromHtml>; html: string } | null>(null);
   useEffect(() => {
     if (!ownEmpty || !(count || links)) return;
     let live = true;
     unwrap(BlyggerApi.preview({ client, body: { contentMd: item.contentMd, itemId: item.id, kind: item.kind === 'thread' ? 'thread' : 'fragment' } }))
-      .then((r) => live && setResolved(previewFromHtml(r.html)))
+      .then((r) => live && setResolved({ preview: previewFromHtml(r.html), html: r.html }))
       .catch(() => {});
     return () => {
       live = false;
     };
   }, [ownEmpty, item.contentMd]);
-  const preview = ownEmpty && resolved && (resolved.title || resolved.body) ? resolved : own;
+  const useResolved = ownEmpty && resolved && (resolved.preview.title || resolved.preview.body);
+  const preview = useResolved ? resolved.preview : own;
+  // The same, as written (0.80.0): formatting kept, flowed inline for the row.
+  const shownHtml = useResolved ? resolved.html : html;
+  const titleHtml = inlineHtml(headingHtml(shownHtml));
+  const bodyHtml = inlineHtml(excerptHtml(shownHtml, 160, { dropHeading: true }));
   const doesOnly = count ? `Only quotes ${count} item${count === 1 ? '' : 's'}` : links ? `Only links ${links} item${links === 1 ? '' : 's'}` : null;
   const mutate = (fn: () => Promise<unknown>) =>
     void action.run(async () => {
@@ -1513,11 +1521,13 @@ function ItemRow({
       >
         <span className={`dot ${dot}`} title={item.status} />
         <span className="item-main">
-          <span className={preview.title || preview.body ? 'item-title' : 'item-title empty'}>
-            {preview.title || preview.body || doesOnly || '(empty draft)'}
-          </span>
+          {preview.title || preview.body ? (
+            <span className="item-title" dangerouslySetInnerHTML={{ __html: (preview.title && titleHtml) || bodyHtml }} />
+          ) : (
+            <span className="item-title empty">{doesOnly || '(empty draft)'}</span>
+          )}
           {preview.title && preview.body ? (
-            <span className="item-excerpt">{preview.body}</span>
+            <span className="item-excerpt" dangerouslySetInnerHTML={{ __html: bodyHtml }} />
           ) : null}
           <span className="item-meta">
             {item.kind === 'thread' ? <span className="badge">thread</span> : null}
@@ -2784,6 +2794,7 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
             ['indent', <IndentIn />, 'move list item in', 'Move the list item under the cursor in a level, making it a sublist (Tab)'],
             ['outdent', <IndentOut />, 'move list item out', 'Move the list item under the cursor out a level (Shift+Tab)'],
             ['break', <LineBreak />, 'line break', 'Break the line without ending the paragraph, for verse'],
+            ['quote', <Quote />, 'blockquote', 'Blockquote the selected lines with > : an ordinary quote, not a verified quote of an item. Press again to take it off'],
             ['code', <CodeBlock />, 'code block', 'Put the selected lines in a code block, or start an empty one'],
             ['formula', <Formula />, 'formula', 'Write a formula in LaTeX between dollars: $x^2$ inline, $$…$$ on its own lines'],
           ] as const).map(([kind, icon, label, title]) => (
@@ -2798,11 +2809,12 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
                   const [from, to] = [el.selectionStart, el.selectionEnd];
                   const change =
                     kind === 'break' ? breakEdit(el.value, from, to)
+                    : kind === 'quote' ? blockquoteEdit(el.value, from, to)
                     : kind === 'code' ? codeBlockEdit(el.value, from, to)
                     : kind === 'formula' ? formulaEdit(el.value, from, to)
                     : indentEdit(el.value, from, to, kind === 'outdent');
                   if (change) applyEdit(el, change);
-                  else toast(kind === 'indent' ? 'Put the cursor on a list item that has another above it.' : 'Put the cursor on an indented list item.');
+                  else toast(kind === 'quote' ? 'A quote cannot go inside a code block.' : kind === 'indent' ? 'Put the cursor on a list item that has another above it.' : 'Put the cursor on an indented list item.');
                 }}
               >
                 {icon}
@@ -2952,7 +2964,7 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
                             source.ok ? (
                               <li key={source.id}>
                                 draws on <strong>{source.from}</strong>
-                                {source.excerpt ? <> · <q>{source.excerpt}</q></> : null}
+                                {source.excerptHtml ? <> · <q dangerouslySetInnerHTML={{ __html: inlineHtml(source.excerptHtml) }} /></> : source.excerpt ? <> · <q>{source.excerpt}</q></> : null}
                                 {source.remote ? <span className="hint"> · its author is told when you publish</span> : null}
                               </li>
                             ) : (
@@ -3214,10 +3226,11 @@ function quoteState(q: Freshness['quotes'][number]): string {
     case 'behind':
       return `v${q.baked} → v${q.live} at its origin (imported on refresh)`;
     case 'retained':
-    case 'passage-missing':
       return q.reason ?? q.status;
+    // Editorial work, not a failure (quote-refresh-plan §9.2): named by its class.
+    case 'passage-missing':
     case 'unresolvable':
-      return `no longer resolves: ${q.reason ?? 'unknown'}`;
+      return BLOCKER_LABEL[blockerClass(q)];
   }
 }
 /**
@@ -3314,9 +3327,10 @@ function QuotedSnapshots({
         )
       ) : null}
       {report.blocking ? (
-        <p className="hint" role="status">
-          A republish would fail until the quotes marked above are edited or
-          removed in the working copy.
+        <p className="editorial-note" role="status">
+          {report.blocking === 1 ? 'One quote needs' : `${report.blocking} quotes need`} an editorial decision before
+          this thread can be republished: edit or remove {report.blocking === 1 ? 'it' : 'them'} here, or use the
+          standard actions on <Link to="/updates">Stale Refs</Link> (replace with a notice, mark for editing, withdraw).
         </p>
       ) : null}
       <Failure error={action.error} />

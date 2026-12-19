@@ -9,11 +9,12 @@ import {
   finishPublish, conflictBanner,
   showPreview, editorBar, runTool, renderPicks, insertPick, renderPost, holdSentences,
   swipeCards, swipePosts, arrive, cardHtml, draw, drawMore, onNearEnd, settle,
-  shelfNote, shelfButton, publishState, keepPlace,
+  shelfNote, shelfButton, publishState, keepPlace, drawList, placeDepth, orderBarHtml, keptDepth,
 } from './core.js';
 import { setOffline, resetData, LOADING_HTML } from './desk.js';
+import { KEYS } from './keys.js';
 // --- web-reading ---
-import { phoneChip, opened, wrUse } from './web-reading.js';
+import { phoneChip, opened, wrUse, chooseOrder, toggleOrder, rankEnsure } from './web-reading.js';
 // --- end web-reading ---
 // --- web-writing ---
 import * as Wr from './writing.js';
@@ -21,6 +22,7 @@ import * as Wr from './writing.js';
 import { drawHub, hubUse } from './hub.js';
 import { filterChips, pickFilter } from './parity.js'; // --- web-parity ---
 import { agDraw } from './web-reading.js'; // --- web-agentic ---
+import { call } from './live.js';
 
 const app = $('#phone'), ta = $('#p-ta'), q = $('#p-q'), pv = $('#p-pv');
 let V;
@@ -80,6 +82,7 @@ window.addEventListener('popstate', (e) => {
 const PAGE = 40;
 let listN = PAGE * 2;    // Write rows drawn
 let streamN = PAGE;      // Read cards drawn
+let sgrown = 0;          // how much of streamN is keptDepth's: the rank isn't read deeper for it
 
 export function render({ loadEditor = false } = {}) {
   if (!S.B) return;
@@ -97,6 +100,7 @@ export function render({ loadEditor = false } = {}) {
         const [a, b] = [ta.selectionStart, ta.selectionEnd];
         ta.value = c.content;
         if (document.activeElement === ta && id === shownId) ta.setSelectionRange(a, b);
+        S.B.tk_given(); // --- web 0.78 --- the text the editor was given
       }
       ta.placeholder = c.status === 'new' ? 'Write something…' : '';
       shownId = id;
@@ -112,6 +116,9 @@ export function render({ loadEditor = false } = {}) {
     const so = $('#p-stubof');
     so.hidden = !c.stub_of; so.textContent = c.stub_of ?? '';
     conflictBanner($('#p-conflict'), c, () => { render({ loadEditor: true }); touched(); });
+    // --- web 0.78 --- the TK position warning, and Discard in plain view.
+    Wr.tkWarning($('#p-tkwarn'), c);
+    $('#p-discard').hidden = !c.discard_offer;
     publishState($('#p-bar'), c);
     if (previewing) schedulePreview();
   }
@@ -151,9 +158,15 @@ function renderList() {
 
 /** Read: the unread counts always; the cards only on the Read screen (not
     under an open post, so marking it read redraws nothing you can't see). */
+/** The list on show (its source, lens, order, query and the unread
+    filter): each keeps its own place (core.js `drawList`). */
+const listId = () => `${S.B.wr_view_id()}|${$('#p-rq').value}|${unreadOnly}`;
 function renderStream() {
   const reading = pview === 'read';
-  const R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, reading ? streamN : 0));
+  // A list come back to draws at least as deep as it was left.
+  if (reading) streamN = Math.max(streamN, placeDepth(listId()));
+  let asked = reading ? streamN : 0;
+  let R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, asked));
   const u = $('#p-unreadOnly');
   u.textContent = `● ${R.unread} unread`;
   u.setAttribute('aria-pressed', String(unreadOnly));
@@ -162,11 +175,26 @@ function renderStream() {
   if (!reading) return;
   phoneChip(); // --- web-reading --- what the stream shows --- end web-reading ---
   if (agDraw($('#p-stream'), (k) => openReading(k))) { streamShown = 0; return; } // --- web-agentic ---
-  streamShown = R.rows.length;
-  draw($('#p-stream'), R.rows.length
-    ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
-    : R.loading ? LOADING_HTML
-    : `<p class="stream-empty">${esc(R.empty || (unreadOnly ? 'All read.' : 'Nothing matches.'))}</p>`);
+  // --- reader order --- the blyg's rank, as deep as shown; a list that
+  // moved keeps what it shows until its rank is in (web-reading.js).
+  if (!rankEnsure(Math.max(1, streamN - sgrown)) || $('#p-stream')._listId !== listId()) {
+    // The same list drawn again keeps every card it showed: what came in
+    // above deepens the page (core.js `keptDepth`).
+    if ($('#p-stream')._listId === listId()) {
+      const was = streamN;
+      streamN = keptDepth(new Set(streamKeys()), streamN, (n) => {
+        if (n !== asked) { R = JSON.parse(S.B.reading_page(now(), $('#p-rq').value, unreadOnly, n)); asked = n; }
+        return R.rows.map((r) => r.key);
+      }, R.total - ($('#p-stream')._total ?? R.total));
+      sgrown += streamN - was;
+    }
+    streamShown = R.rows.length;
+    drawList($('#p-stream'), orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
+      ? R.rows.map(cardHtml).join('') + streamMore(R.total - R.rows.length)
+      : R.loading || S.readingFill ? LOADING_HTML
+      : `<p class="stream-empty">${esc(R.empty || (unreadOnly ? 'All read.' : 'Nothing matches.'))}</p>`), listId());
+    $('#p-stream')._total = R.total;
+  }
 }
 const streamMore = (n) => (n > 0 ? `<p class="stream-more">${n} more…</p>` : '');
 let streamShown = 0; // Read cards on screen
@@ -174,15 +202,18 @@ let streamShown = 0; // Read cards on screen
     again). */
 function streamNext() {
   const R = JSON.parse(S.B.reading_range(now(), $('#p-rq').value, unreadOnly, streamShown, PAGE));
-  if (!R.rows.length || R.total <= streamShown) { streamN += PAGE; renderStream(); return; }
+  if (!R.rows.length || R.total <= streamShown) { streamN += PAGE; sgrown = 0; renderStream(); return; }
   streamShown += R.rows.length;
   streamN = streamShown;
+  sgrown = 0;
   drawMore($('#p-stream'), R.rows.map(cardHtml).join('') + streamMore(R.total - streamShown));
 }
 /** Back to the top of the stream: one page again. */
+/** A new query or filter: from its first page (its list keeps its own
+    place, core.js `drawList`). */
 function streamFromTop() {
   streamN = PAGE;
-  $('#p-stream').scrollTop = 0;
+  sgrown = 0;
 }
 
 let pvT;
@@ -346,7 +377,22 @@ function openReading(key, { keepOrder = false } = {}) {
   persist();
   show('post');
 }
-function reply(key, passage = '') {
+async function reply(key, passage = '') {
+  // --- web 0.80 --- a selected passage: the blyg makes the stub.
+  if (passage.trim()) {
+    const { stubOnBlyg, stubSaid } = await import('./stub.js');
+    const b = await stubOnBlyg(key, passage, { B: S.B, call, note: (t) => toast(esc(t), 6000) });
+    if (b.signIn) { S.live?.signIn(); return; }
+    if (b.error) { toast(esc(b.error), 4800); return; }
+    if (b.id) {
+      q.value = '';
+      openEditor();
+      touched(); persist({ quiet: true });
+      const said = stubSaid(b);
+      if (said) toast(esc(said));
+      return;
+    }
+  }
   const o = JSON.parse(S.B.reply_to(key, passage, now()));
   if (o.action !== 'create') return;
   q.value = '';
@@ -426,6 +472,8 @@ export function initPhone() {
   document.addEventListener('keydown', (e) => {
     if (S.layout !== 'phone') return;
     if (e.key === 'Escape' && $('.psheet.on')) { e.preventDefault(); closeSheet(); }
+    // --- reader order --- a phone with a keyboard: as on the desk.
+    else if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && e.code === 'KeyO' /* KEYS.order */ && pview === 'read' && toggleOrder()) e.preventDefault();
   });
 
   // write
@@ -480,6 +528,8 @@ export function initPhone() {
   Wr.attachEditor(ta);
   Wr.setWritingHooks('phone', { openEditor: () => openEditor(), afterDelete: () => leaveEditor() });
   $('#p-wmenu').addEventListener('click', () => Wr.openPostMenu());
+  $('#p-discard').addEventListener('click', () => Wr.askDiscard()); // --- web 0.78 ---
+  Wr.mountFormat($('#p-fmt'), ta); // --- web 0.78 --- the Aa row
   $('#p-wfork').addEventListener('click', () => Wr.askFork(readKey));
   // --- end web-writing ---
   hubUse('phone', {
@@ -552,6 +602,8 @@ export function initPhone() {
     onTap: (key) => openReading(key),
   });
   $('#p-stream').addEventListener('click', (e) => {
+    const o = e.target.closest('.orderbar [data-order]'); // --- reader order ---
+    if (o) { chooseOrder(o.dataset.order); return; }
     const b = e.target.closest('.acts [data-act]'); if (!b) return;
     const key = b.dataset.key;
     if (b.dataset.act === 'quote') quote(key);
@@ -575,12 +627,22 @@ export function initPhone() {
     const b = e.target.closest('[data-pa]'); if (!b || !readKey) return;
     const a = b.dataset.pa;
     if (a === 'quote') quote(readKey);
-    else if (a === 'reply') reply(readKey);
+    else if (a === 'reply') { const passage = picked || selectedPassage(); picked = ''; reply(readKey, passage); }
     else if (a === 'hopper') hopperSheet(readKey);
     else if (a === 'shelf') { outcome(S.B.toggle_reading_shelf(readKey)); shelfButton($('#p-shelfRA'), readKey); persist(); } // --- shelf sync ---
     else if (a === 'link') copyText(S.B.link_markup(readKey)).then((ok) => toast(ok ? 'Link copied · paste it into a post' : 'Couldn’t reach the clipboard'));
     else if (a === 'unread') { outcome(S.B.set_read(readKey, false)); persist(); renderStream(); }
   };
+  // --- web 0.80 --- Reply with text selected in the post quotes just that
+  // passage, as on the desk: read the selection before the press clears it
+  // (the 0.34.0 web pass, I3).
+  let picked = '';
+  const selectedPassage = () => {
+    const sel = window.getSelection?.();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
+    return $('#p-postBody').contains(sel.getRangeAt(0).commonAncestorContainer) ? String(sel).trim() : '';
+  };
+  $('#p-pacts').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-pa="reply"]')) picked = selectedPassage(); });
   $('#p-pacts').addEventListener('click', postAction);
   $('#p-pmore').addEventListener('click', postAction);
   $('#p-smaller').addEventListener('click', () => textSize(-0.1));

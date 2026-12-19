@@ -7,9 +7,9 @@ export const BACKUP_FORMAT_VERSION = 1;
 
 /** The owner's content and the studio's own state: what a backup holds. */
 export const BACKUP_TABLES: ReadonlySet<string> = new Set([
-  'agentic_feeds', 'browse_log', 'change_class', 'change_state', 'changelog_summaries', 'contacts', 'dictionary', 'dictionary_revision', 'helper_results', 'hopper_items', 'hoppers',
+  'agentic_feeds', 'browse_log', 'change_class', 'change_state', 'changelog_summaries', 'contacts', 'dictionary', 'dictionary_revision', 'editorial_queue', 'helper_results', 'hopper_items', 'hoppers',
   'imported_change_queue', 'imported_items', 'imported_mentions', 'imported_mentions_backfill', 'interactions', 'item_syndication', 'items', 'link_probe',
-  'media', 'mentions_in', 'mentions_out', 'private_versions', 'read_state', 'reading_order', 'reading_order_state', 'reading_placement', 'settings', 'shelf', 'shelf_revision', 'signals', 'subscription_trash', 'subscriptions', 'trash_hopper_items', 'trash_read_state', 'trash_signals', 'version_media', 'versions',
+  'media', 'mentions_in', 'mentions_out', 'private_versions', 'quote_refresh_runs', 'read_state', 'reading_order', 'reading_order_state', 'reading_placement', 'settings', 'shelf', 'shelf_revision', 'signals', 'subscription_trash', 'subscriptions', 'trash_hopper_items', 'trash_read_state', 'trash_signals', 'version_media', 'versions',
 ]);
 /** Migration tables deliberately left out: credentials, grants and abuse budgets. */
 export const CREDENTIAL_TABLES: ReadonlySet<string> = new Set([
@@ -18,7 +18,7 @@ export const CREDENTIAL_TABLES: ReadonlySet<string> = new Set([
 
 /** Derived state: search is rebuilt from restored source rows by migration 0050's triggers, and met_origins by the next daily discovery (0066). */
 export const DERIVED_TABLES: ReadonlySet<string> = new Set([
-  'met_origins', 'search_documents', 'search_fts', 'search_fts_data', 'search_fts_idx', 'search_fts_docsize', 'search_fts_config',
+  'met_origins', 'remote_pages', 'search_documents', 'search_fts', 'search_fts_data', 'search_fts_idx', 'search_fts_docsize', 'search_fts_config',
 ]);
 
 /** Everything not on the allow-list stays on the node. */

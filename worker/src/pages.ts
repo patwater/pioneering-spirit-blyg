@@ -1,3 +1,4 @@
+import { servedAuthor } from "./byline.ts";
 // Public server-rendered pages — v0.1-plan §3.4. Rewired session 4 to the
 // rev-2/rev-3 wireframe conventions reviewed with Venkat (docs/wireframes/):
 // embeddable `.blyg`-scoped block with a bare Home+RSS header (the public
@@ -13,6 +14,7 @@ import { sanitizeHtml } from "./importer/sanitize.ts";
 import { decodeHTMLAttribute } from "entities";
 import { blygItemUrl } from "./importer/util.ts";
 import { isBlygStub, parseStoredCite, parseStoredFork, parseStoredStub } from "./stub.ts";
+import { displayStubUrl } from "./stub-page.ts";
 import { linkLabel } from "./link-label.ts";
 import { excerptFromHtml, plainTextFromHtml } from "./markdown.ts";
 import { clampText, leadingHeading, stripTransclusionQuotes } from "./preview.ts";
@@ -494,9 +496,9 @@ article.fragment, article.thread, .thread-card { overflow-wrap: break-word; }
 .gen-pop[hidden] { display: none; }
 .gen-pop .gen-pop-h { margin: 0 0 0.25rem; font-weight: 600; color: var(--pencil); }
 .gen-pop p { margin: 0 0 0.4rem; }
-.gen-pop dl { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.6rem; margin: 0; }
-.gen-pop dt { color: var(--ink-soft); }
-.gen-pop dd { margin: 0; overflow-wrap: anywhere; }
+.gen-pop dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.1rem 0.6rem; margin: 0; }
+.gen-pop dt { grid-column: 1; color: var(--ink-soft); }
+.gen-pop dd { grid-column: 2; margin: 0; overflow-wrap: anywhere; }
 .gen-pop a { color: var(--pencil); text-decoration: none; }
 .gen-pop a:hover { text-decoration: underline; }
 ${EMBED_CSS}
@@ -1208,7 +1210,7 @@ ${permalinkLink(item.id, false, mount)}
  * the article's first-child rules still reach the first thing you see. A
  * withdrawn item is not an entry. No h-cite or responses markup, ever (tn-7).
  */
-export function asHEntry(article: string, settings: Settings, origin: string, url: string, published: string, syndication: readonly SyndicationEntry[] = []): string {
+export function asHEntry(article: string, settings: Settings, origin: string, url: string, published: string, syndication: readonly SyndicationEntry[] = [], storedAuthor?: string | null): string {
   if (!article.startsWith('<article class="') || /^<article class="[^"]*\bwithdrawn\b/.test(article)) return article;
   // §16.14 syndication: the publisher's own copies elsewhere, as mf2
   // u-syndication links. The live page only; the item document carries the
@@ -1217,8 +1219,10 @@ export function asHEntry(article: string, settings: Settings, origin: string, ur
   const also = copies.length
     ? `<p class="syndication">also posted at ${copies.map(entry => `<a class="u-syndication" rel="syndication" href="${escapeHref(entry.url)}">${escapeHtml(new URL(entry.url).hostname)}</a>`).join(", ")}</p>\n`
     : "";
-  const author = settings.author_name
-    ? `<a class="p-author h-card" href="${escapeHtml(settings.author_url || origin)}" hidden>${escapeHtml(settings.author_name)}</a>\n`
+  // The version's stored byline (migration 0062), as the item document gives it.
+  const byline = servedAuthor(storedAuthor, settings, origin);
+  const author = byline.name
+    ? `<a class="p-author h-card" href="${escapeHtml(byline.url)}" hidden>${escapeHtml(byline.name)}</a>\n`
     : "";
   const meta = `<a class="u-url" href="${escapeHtml(url)}" hidden></a>\n<time class="dt-published" datetime="${escapeHtml(published)}" hidden></time>\n${author}`;
   return article
@@ -1494,7 +1498,7 @@ async function threadCard(db: D1Database, item: FeedItem, mount: string, tz: str
   const quoted = transclusions.length;
   const kindLine = `<p class="card-kind">thread${quoted ? ` <span class="quote-count">· ${quoted} quoted</span>` : ""}</p>`;
   return `<article class="fragment thread-card${highlightClass(item)}">
-${stubCitation(latest, tz, { compact: true })}
+${stubCitation(latest, tz, { compact: true, href: await citationHref(db, latest) })}
 ${forkLineage(item, tz, { compact: true })}
 ${kindLine}
 <div class="item-content card-clip"${generatedAttr(latest?.generated_json)}>
@@ -1512,7 +1516,7 @@ async function threadBlock(db: D1Database, item: ItemRow, mount: string, tz: str
   const html = await injectNestedProvenance(db, injectProvenance(await sanitizeHtml(latest?.content_html ?? ""), await transclusionProvenance(db, transclusions, mount)), mount);
   const media = await listVersionMedia(db, item.id, item.version);
   return `<article class="thread${highlightClass(item)}">
-${stubCitation(latest, tz)}
+${stubCitation(latest, tz, { href: await citationHref(db, latest) })}
 ${forkLineage(item, tz)}
 <div class="item-content"${generatedAttr(latest?.generated_json)}>
 ${html}
@@ -1522,6 +1526,13 @@ ${itemMeta(item, changelog.noteless ? null : latest?.note ?? null, await pinnedV
 ${changelog.html}
 ${permalinkLink(item.id, true, mount)}
 </article>`;
+}
+
+/** Our own HTML's link for a stub citation whose frozen link is the target's item document. */
+async function citationHref(db: D1Database, row: Pick<VersionRow, "stub_of" | "stub_cite"> | null | undefined): Promise<string | undefined> {
+  const stub = parseStoredStub(row?.stub_of ?? null);
+  if (!stub || !isBlygStub(stub)) return undefined;
+  return displayStubUrl(db, stub, parseStoredCite(row?.stub_cite ?? null)?.url);
 }
 
 /**
@@ -1535,11 +1546,12 @@ ${permalinkLink(item.id, true, mount)}
  * Versions published before migration 0008 have no frozen half and fall back
  * to the wire marker alone, which is always enough for identity.
  */
-export function stubCitation(row: Pick<VersionRow, "stub_of" | "stub_cite"> | null, tz: string, opts: { compact?: boolean } = {}): string {
+export function stubCitation(row: Pick<VersionRow, "stub_of" | "stub_cite"> | null, tz: string, opts: { compact?: boolean; href?: string } = {}): string {
   const stub = parseStoredStub(row?.stub_of ?? null);
   if (!stub) return "";
   const cite = parseStoredCite(row?.stub_cite ?? null);
-  const url = cite?.url ?? ("url" in stub ? stub.url : `${stub.origin}f/${stub.id}/`);
+  // `href`: a page shown in place of a frozen item-document link (src/stub-page.ts).
+  const url = opts.href ?? cite?.url ?? ("url" in stub ? stub.url : `${stub.origin}f/${stub.id}/`);
   if (opts.compact) {
     // Summary contexts (feed card, RSS description) get the shortest true
     // form: who it answers, linked. The full citation lives on the permalink.
@@ -2097,7 +2109,7 @@ export async function permalinkPage(db: D1Database, settings: Settings, item: It
   const latest = await publishedVersion(db, item);
   const media = await listVersionMedia(db, item.id, item.version);
   const head = itemHead(latest?.content_html ?? "", settings);
-  const body = `${await blygPage(db, settings, mount, `${asHEntry(await fragmentBlock(db, item, mount, settings.timezone, false, undefined, await changelogSection(db, settings, item, false, mount)), settings, origin, url, item.created, await listSyndication(db, item.id))}
+  const body = `${await blygPage(db, settings, mount, `${asHEntry(await fragmentBlock(db, item, mount, settings.timezone, false, undefined, await changelogSection(db, settings, item, false, mount)), settings, origin, url, item.created, await listSyndication(db, item.id), latest?.author_json)}
 ${await localMentionsSection(db, item, settings, mount, origin)}
 ${await responsesSection(db, item, settings, mount)}`)}
 <script>${VERSION_NAV_SCRIPT}</script>`;
@@ -2134,7 +2146,7 @@ export async function threadPage(db: D1Database, settings: Settings, item: ItemR
   const latest = await publishedVersion(db, item);
   const media = await listVersionMedia(db, item.id, item.version);
   const head = itemHead(latest?.content_html ?? "", settings, respondsToLabel(latest));
-  const body = `${await blygPage(db, settings, mount, `${asHEntry(await threadBlock(db, item, mount, settings.timezone, await changelogSection(db, settings, item, true, mount)), settings, origin, url, item.created, await listSyndication(db, item.id))}
+  const body = `${await blygPage(db, settings, mount, `${asHEntry(await threadBlock(db, item, mount, settings.timezone, await changelogSection(db, settings, item, true, mount)), settings, origin, url, item.created, await listSyndication(db, item.id), latest?.author_json)}
 ${await localMentionsSection(db, item, settings, mount, origin)}
 ${await responsesSection(db, item, settings, mount)}`)}
 <script>${VERSION_NAV_SCRIPT}</script>`;
@@ -2198,7 +2210,7 @@ ${forkLineage(item, tz)}
 <div class="item-content">${html}</div>
 ${noteHtml}
 <p class="timestamps"><span>Published: ${formatDate(row.published_at, tz)}</span></p>
-</article>`, settings, origin, `${origin}${isThread ? "t" : "f"}/${item.id}/v${row.version}/`, row.published_at)}`);
+</article>`, settings, origin, `${origin}${isThread ? "t" : "f"}/${item.id}/v${row.version}/`, row.published_at, [], row.author_json)}`);
   // Canonical points at the live permalink (absolute — origin is the blyg
   // base URL, trailing slash included): the frozen page is a version of the
   // same work, and the living one is the page that should be indexed.

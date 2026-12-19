@@ -5,7 +5,7 @@
   "description": "Pioneering Spirit as a Blygger blyg at pioneeringspirit.xyz, plus the writing room around it",
   "engines": { "node": ">=22.18" },
   "scripts": {
-    "postinstall": "npm ci --prefix worker",
+    "postinstall": "npx -y npm@11.21.3 ci --prefix worker",
     "predev": "npm run build --prefix worker && node tools/build-archive.mjs",
     "dev": "wrangler dev",
     "test": "npm test --prefix worker && npm run test:ext",
