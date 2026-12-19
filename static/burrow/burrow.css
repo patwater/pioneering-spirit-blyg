@@ -12,8 +12,8 @@ button[hidden]{display:none !important}
 :root{
   --bg:#efece5; --card:#faf8f3; --ink:#1d1b18; --muted:#6b665d; --line:#dcd6c9; --accent:#9b3d1f;
   /* Paper, until the theme loads */
-  --c-bg:#fffff8; --c-ink:#111; --c-muted:#8a867c; --c-line:#ebe6d6; --c-sel:#f2ecd8; --c-accent:#a4271b;
-  --c-bar:#f6f3e7; --c-bar-ink:#8a867c; --c-warn:#c98a00; --c-over:#d23c2a; --c-green:#3aa655;
+  --c-bg:#fffff8; --c-ink:#111; --c-muted:#6b665d; --c-line:#ebe6d6; --c-sel:#f2ecd8; --c-accent:#a4271b;
+  --c-bar:#f6f3e7; --c-bar-ink:#6b665d; --c-warn:#c98a00; --c-over:#c23726; --c-green:#3aa655;
   --c-amber:#e0a100; --c-grey:#999; --c-toast:#111; --c-toast-ink:#fffff8; --c-side:#fffff8;
   --c-side-ink:#111; --c-sel-ink:#111; --c-text-selection:#a4271b33; --c-shadow:#00000059;
   --fbody:ETBook,Georgia,serif; --fui:ETBook,Georgia,serif; --fsize:19px; --lsize:15px; --radius:8px;
@@ -108,6 +108,10 @@ kbd{font:500 .74rem Inter,system-ui,sans-serif;display:inline-block;min-width:1.
    covered Publish and the editor bar, the next thing you reach for. */
 .toast{position:absolute;left:50%;top:44px;translate:-50% 0;background:var(--c-toast);color:var(--c-toast-ink);font:12.5px/1.45 Inter,system-ui,sans-serif;padding:9px 12px;border-radius:var(--radius);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;max-width:min(80%,420px);z-index:6}
 .toast.show{opacity:1;transform:none}
+/* Above the reading panel (60) and the writing sheet (70-72), under the
+   sign-in (1000): a toast said while one is open (core.js `toast`). */
+.toast-over{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));translate:-50% 0;background:var(--c-toast);color:var(--c-toast-ink);font:13px/1.45 Inter,-apple-system,system-ui,sans-serif;padding:9px 12px;border-radius:var(--radius,8px);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;max-width:min(92vw,460px);text-align:center;z-index:200;box-shadow:0 8px 24px -8px rgba(0,0,0,.4)}
+.toast-over.show{opacity:.96;transform:none}
 .toast small{opacity:.75}
 .toast a{color:#9cc8ff;text-decoration:underline}
 .edbar .pri.idle{opacity:.45;filter:saturate(.3)}
@@ -119,6 +123,14 @@ kbd{font:500 .74rem Inter,system-ui,sans-serif;display:inline-block;min-width:1.
    placeholder that came and went within a few frames read as a flicker. */
 :root{--loading-delay:.2s}
 @keyframes appear{from{opacity:0}to{opacity:1}}
+/* Unseen until the animation runs; an error is shown at once. The whole-
+   page note waits longer than a placeholder: WebKit's phone start takes
+   about 300 ms, so at .2s the note faded in and was gone 35-60 ms later,
+   a flash on every open (the flow pass's short spinner). */
+:root{--boot-delay:.45s}
+.loading,.ploading,.stream-loading{opacity:0}
+#loading,#p-loading{animation-delay:var(--boot-delay)}
+.loading.err,.ploading.err{opacity:1;animation:none}
 .stream-loading{animation:appear .3s var(--loading-delay) both;padding:4px 0}
 .ghost-card{padding:12px 18px;border-bottom:1px solid var(--c-line,rgba(0,0,0,.08))}
 .ghost-card i{display:block;height:10px;margin:8px 0;border-radius:5px;background:currentColor;opacity:.08}
@@ -245,6 +257,23 @@ html[data-mode="live"] .keys.on{display:block}
 @keyframes from-l{from{transform:translateX(-28px);opacity:.3}to{transform:none;opacity:1}}
 #d-post.from-r{animation:from-r .2s ease-out}#d-post.from-l{animation:from-l .2s ease-out}
 #d-ractions button.step{min-width:28px;color:var(--wmuted)}#d-ractions button.step:disabled{opacity:.3}
+
+/* ---------------------------------------------------------------- web 0.78 */
+/* The TK position warning over the editor: a note, not a dialog. */
+.tkwarn { margin: 6px 10px; padding: 6px 10px; border-radius: var(--radius, 6px); font: 12.5px/1.45 var(--fui);
+  background: color-mix(in srgb, var(--c-warn, #c98a00) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c-warn, #c98a00) 45%, transparent); }
+/* The Aa formatting row (studio 0.78), between the text and the bar. */
+.fmt { display: flex; align-items: center; gap: 4px; padding: 2px 8px; flex-wrap: wrap; }
+.fmt button { font: 13px/1 var(--fui); min-height: 32px; min-width: 32px; padding: 4px 8px; border-radius: 6px;
+  border: 1px solid transparent; background: transparent; color: inherit; cursor: pointer; }
+.fmt button:hover, .fmt button:focus-visible { border-color: var(--line, #dcd6c9); }
+.fmt .fmt-toggle { color: var(--muted, #6b665d); }
+.fmt .fmt-row { display: flex; flex-wrap: wrap; gap: 2px; }
+.fmt mark { padding: 0 2px; }
+.w-opt { display: block; width: 100%; text-align: left; padding: 10px; margin: 4px 0; font: inherit; border-radius: 6px;
+  border: 1px solid var(--line, #dcd6c9); background: transparent; color: inherit; cursor: pointer; }
+/* The [[ picker's order chip. */
+.pick-sort { margin: 4px 0 6px; }
 /* Burrow on a phone, after the approved prototype (bottom tabs, a ＋ for
    capture, sheets that rise from the bottom, swipe cards, sentences you
    can hold). Below 700px wide this replaces the desktop window. Colours
@@ -613,14 +642,26 @@ a[data-wr-id] { text-decoration-style: dashed; }
 .item-content tr:last-child td { border-bottom: 0; }
 .item-content pre { overflow-x: auto; max-width: 100%; padding: .6em .75em; border-radius: 6px;
   background: color-mix(in srgb, var(--c-ink, #111) 5%, transparent); scrollbar-width: thin;
-  scrollbar-color: var(--c-muted, #8a867c) transparent; }
+  scrollbar-color: var(--c-muted, #6b665d) transparent; }
 .item-content pre::-webkit-scrollbar { height: 8px; }
-.item-content pre::-webkit-scrollbar-thumb { background: var(--c-muted, #8a867c); border-radius: 4px; }
+.item-content pre::-webkit-scrollbar-thumb { background: var(--c-muted, #6b665d); border-radius: 4px; }
 .item-content pre::-webkit-scrollbar-track { background: transparent; }
 
-/* The Feed's order: what it does under it, and its place kept when hidden. */
-.wr-orderbox.unseen { visibility: hidden; }
-.wr-order-note { display: block; margin: 0 12px 4px; color: var(--c-muted); font: 11px/1.35 Inter, system-ui, sans-serif; }
+/* The Feed's order, on the list's own header (core.js `orderBarHtml`):
+   two choices and what the chosen one does, as the studio's reader. */
+.orderbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; padding: 6px 12px 4px; border-bottom: 1px solid var(--c-line, rgba(0,0,0,.08)); font-family: Inter, system-ui, sans-serif; }
+.orderbar button { border: 1px solid transparent; background: none; color: var(--c-muted); font: 500 11.5px Inter, system-ui, sans-serif; padding: 3px 8px; border-radius: 6px; min-height: 26px; }
+.orderbar button.on { background: var(--c-sel); color: var(--c-ink); }
+.orderbar button:focus-visible { outline: 2px solid var(--c-accent, #3a6ea5); outline-offset: 1px; }
+.orderbar small { flex-basis: 100%; color: var(--c-muted); font-size: 11px; line-height: 1.35; }
+#phone .orderbar { padding: .5rem 1rem .4rem; }
+#phone .orderbar button { min-height: 44px; font-size: .85rem; }
+
+/* "N new ↑" over a list kept in place (core.js `drawList`): it takes no
+   room, so showing it moves no card. */
+.newpill-wrap { position: sticky; top: 0; height: 0; z-index: 3; display: flex; justify-content: center; overflow: visible; }
+.newpill { margin-top: 8px; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--c-ink, #222); color: var(--c-bg, #fff); font: 500 12px Inter, system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.2); cursor: pointer; }
+.newpill[hidden] { display: none; }
 
 /* --- private items --- a private post of yours: its mark, Make public and
    its question; no Quote, Reply, Fork or [[ link (a post naming it would be
@@ -634,6 +675,66 @@ a[data-wr-id] { text-decoration-style: dashed; }
 .reading-private #d-wfork, .reading-private #p-wfork,
 .reading-private #d-pmenu, .reading-private #p-pmenu { display: none !important; }
 /* --- end private items --- */
+
+/* --- web 0.78 --- the unsubscribe trash, under the subscriptions. */
+.wr-trash { margin-top: 18px; border-top: 1px solid var(--c-line); padding-top: 6px; }
+.wr-trash .wr-group { margin: 6px 0; font-size: 13px; }
+.wr-trash .wr-group small { display: inline; margin-left: 6px; }
+.wr-trash-row { display: flex; align-items: center; gap: 6px; }
+.wr-trash-row .wr-grow { flex: 1; min-width: 0; }
+.wr-trash-row small { display: block; color: var(--c-muted); font-size: 12.5px; }
+.wr-mini { font: 12.5px/1 var(--fui, system-ui); padding: 6px 9px; min-height: 30px; border-radius: 6px; border: 1px solid var(--c-line); background: transparent; color: inherit; cursor: pointer; }
+.wr-mini.wr-danger { color: var(--c-over); border-color: currentColor; }
+
+/* --- web 0.80 --- "↩ in response to …" on a stub's card and full view;
+   the target's opening as written, clamped to about two lines. */
+.card .irt, .wr-irt { font: 12.5px/1.45 var(--fui); color: var(--c-muted, #777); margin-top: .2rem; }
+.card .irt .irt-h b { font-weight: 600; }
+.irt-ex { font: .95em/1.45 var(--fbody); margin: .15rem 0 0; padding-left: .6rem;
+  border-left: 2px solid var(--c-line, #ddd); display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.irt-ex p, .irt-ex ul, .irt-ex ol, .irt-ex blockquote { margin: 0; display: inline; }
+.irt-ex img { max-height: 2.6em; vertical-align: middle; }
+.wr-irt { margin: 0 0 .7rem; }
+.wr-irt .irt-a { font: inherit; color: var(--c-accent); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
+.wr-irt .irt-a[data-wr-id] { text-decoration-style: dashed; }
+@media (max-width: 700px) { .wr-irt .irt-a { padding: .4rem 0; } }
+.wr-irt .irt-ex { -webkit-line-clamp: 3; }
+
+/* --- web 0.80 --- Stale Refs: what needs a person wears the warn colour,
+   never the failure colour (studio 0.79, quote-refresh-plan §9.2). */
+.warn, .wr-row small.warn, .wr-card small.warn { color: var(--c-warn, #c98a00); }
+.sr-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.sr-chip { font-size: 11.5px; line-height: 1.5; padding: 0 6px; border-radius: 999px; border: 1px solid var(--c-line, #ddd); }
+.sr-chip.warn { border-color: color-mix(in srgb, var(--c-warn, #c98a00) 55%, transparent);
+  background: color-mix(in srgb, var(--c-warn, #c98a00) 10%, transparent); }
+.sr-outcome { display: block; margin-top: 3px; }
+.sr-latest { padding: 6px 10px; border-radius: var(--radius, 6px); border: 1px solid var(--c-line, #ddd); }
+.sr-latest.warn { border-color: color-mix(in srgb, var(--c-warn, #c98a00) 45%, transparent);
+  background: color-mix(in srgb, var(--c-warn, #c98a00) 10%, transparent); color: inherit; }
+.wr-card.sr-blocked { border-color: color-mix(in srgb, var(--c-warn, #c98a00) 40%, var(--c-line, #ddd)); }
+.sr-pick { margin: 0 .5rem 0 0; inline-size: 1.1rem; block-size: 1.1rem; flex: none; }
+.sr-acts, .sr-bulk { flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.sr-bulk span { align-self: center; font-size: 12.5px; }
+.sr-diff { white-space: pre-wrap; overflow-wrap: anywhere; font: .92rem/1.55 var(--fbody); margin: .3rem 0; }
+.sr-diff ins { background: color-mix(in srgb, var(--c-green, #2e7d32) 24%, transparent); text-decoration: none; }
+.sr-diff del { background: color-mix(in srgb, var(--c-over, #b3261e) 18%, transparent); text-decoration: line-through; }
+.sr-runs summary { cursor: pointer; font-size: 12.5px; line-height: 1.5; }
+.sr-runs ul { margin: .3rem 0 0 1rem; padding: 0; font-size: 12px; line-height: 1.5; }
+.sr-ask { border-width: 2px; }
+/* The 0.34.0 web pass: a word replaced reads as two words (P-diff); a row's
+   title opens its thread (P10). */
+.sr-diff del + ins, .sr-diff ins + del { margin-left: .25em; }
+.sr-title { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+.sr-title:hover { color: var(--c-accent); text-decoration: underline; }
+.sr-latest:focus { outline: 2px solid var(--c-accent); outline-offset: 2px; }
+/* P9 */
+@media (max-width: 700px) {
+  .wr-row input.sr-pick { inline-size: 2rem; block-size: 2rem; }
+  .sr-title, .wr-link, .sr-runs summary { min-height: 2rem; display: inline-flex; align-items: center; }
+  .sr-runs summary { display: list-item; padding: .4rem 0; }
+}
+.wr-link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
 /* --- web-writing --- The writing sheet (www/writing.js): a bottom sheet on
    a phone, a panel over the window on a desk; the @ list; the publish
    sheet's note and change kind. Only the theme's colour tokens. */

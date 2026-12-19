@@ -61,7 +61,7 @@ A good fragment is a single idea, stated completely, that could be quoted on its
 
 ## Operations
 
-- `npm install` installs both the root tooling and `worker/`.
+- `npm install` installs both the root tooling and `worker/`. The `postinstall` step installs `worker/` with a pinned npm 11 (`npx -y npm@11.21.3 ci`), because Studio 0.79.0 and later have a lockfile that npm 10, the version bundled with Node 22 and used by Workers Builds, refuses as out of sync.
 - `npm test` runs the Studio suite and the `server-ext/` tests; it must stay green after `npm run upgrade-worker`. Studio's `/api` is a documented contract (`worker/openapi.json`), and releases can remove routes; `server-ext/src/compat.ts` translates the ones Blygger Desktop still calls.
 - Studio needs Node 22.18 or newer to build; `.node-version` pins it for Workers Builds.
 - `npm run dev` serves the blyg locally at http://localhost:8787 (put `OWNER_PASSWORD` and `COOKIE_SECRET` in `.dev.vars`, and run `npm run migrate:local` once).

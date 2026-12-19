@@ -8,10 +8,10 @@ import {
   finishPublish, finishDiscard, conflictBanner,
   showPreview, editorBar, runTool, renderPicks, insertPick, renderPost, holdSentences,
   swipeCards, swipePosts, arrive, cardHtml, applyTheme, draw, drawMore, onNearEnd, settle,
-  shelfNote, shelfButton, publishState, keepPlace,
+  shelfNote, shelfButton, publishState, keepPlace, drawList, placeDepth, orderBarHtml, keptDepth,
 } from './core.js';
 // --- web-reading ---
-import { deskSources, opened, wrUse, go as wrGo } from './web-reading.js';
+import { deskSources, opened, wrUse, go as wrGo, chooseOrder, toggleOrder, rankEnsure } from './web-reading.js';
 // --- end web-reading ---
 // --- web-writing ---
 import * as Wr from './writing.js';
@@ -20,6 +20,7 @@ import { drawHub, hubUse } from './hub.js';
 import { KEYS, capsOf, helpHtml } from './keys.js';
 import { filterChips, pickFilter } from './parity.js'; // --- web-parity ---
 import { agDraw } from './web-reading.js'; // --- web-agentic ---
+import { call } from './live.js';
 
 const win = $('#win'), omni = $('#omni'), ed = $('#ed'), list = $('#list'), pv = $('#pv');
 
@@ -73,6 +74,7 @@ export function render({ loadEditor = false } = {}) {
       const [a, b] = [ed.selectionStart, ed.selectionEnd];
       ed.value = c.content;
       if (document.activeElement === ed && id === shownId) ed.setSelectionRange(a, b);
+      S.B.tk_given(); // --- web 0.78 --- the text the editor was given
     }
     ed.placeholder = c.status === 'new' ? 'Write something…' : '';
     shownId = id;
@@ -83,6 +85,7 @@ export function render({ loadEditor = false } = {}) {
   so.hidden = !c?.stub_of;
   so.textContent = c?.stub_of ?? '';
   conflictBanner($('#d-conflict'), c, () => { render({ loadEditor: true }); touched(); });
+  Wr.tkWarning($('#d-tkwarn'), c); // --- web 0.78 ---
   $('#d-mode').textContent = V.mode_label;
   $('#d-mode').className = 'modebadge ' + V.mode;
 
@@ -123,7 +126,7 @@ function postActions(c) {
     b('gen', '✦ Write TK', 'Have your blyg write this post’s [TK] scopes', { on: real }),
     c.status === 'scratch' ? b('draft', '✎ Make draft', `Keep this note as a draft (${KEYS.draft})`) : '',
     c.published ? b('history', '⟲ Versions', `Versions: view, diff, restore, pin (${KEYS.versions})`) : '',
-    c.has_edits ? b('discard', '↺ Discard changes', `Back to the published version (${KEYS.discard})`) : '',
+    c.discard_offer ? b('discard', '↺ Discard changes', `Back to the published version (${KEYS.discard})`) : '',
     c.status === 'public' ? b('withdraw', '⊘ Withdraw…', 'Take it back from your blyg (confirmed)') : '',
     real && !c.published ? b('delete', c.status === 'scratch' ? '✕ Delete note…' : '✕ Delete draft…', `Gone for good, after a confirmation (${KEYS.del})`) : '',
   ].join('');
@@ -146,20 +149,45 @@ function postAction(a) {
 // the last card drawn.
 const RPAGE = 100;
 let rlimit = RPAGE;
+// How much of rlimit is `keptDepth`'s, for cards kept on show as posts
+// came in above: the rank isn't read deeper for those (it was read again
+// from its first page for three more rows).
+let rgrown = 0;
 let rmore = false;
+/** The list on show (its source, lens, order and query): each keeps its
+    own place (core.js `drawList`). */
+const listId = () => `${S.B.wr_view_id()}|${rq}`;
 function renderReading() {
-  const R = JSON.parse(S.B.reading_page(now(), rq, false, view === 'reading' ? rlimit : 0));
+  // A list come back to draws at least as deep as it was left.
+  if (view === 'reading') rlimit = Math.max(rlimit, placeDepth(listId()));
+  let asked = view === 'reading' ? rlimit : 0;
+  let R = JSON.parse(S.B.reading_page(now(), rq, false, asked));
   $('#d-unread').textContent = R.unread ? String(R.unread) : '';
   if (view !== 'reading') return;
-  rkeys = R.rows.map((r) => r.key);
-  rmore = R.total > R.rows.length;
-  stepButtons();
   const host = $('#d-stream');
-  if (agDraw(host, (k) => openReading(k))) { deskSources(); return; } // --- web-agentic --- the edition
-  draw(host, R.rows.length
-    ? R.rows.map(cardHtml).join('') + moreLine(R.total - R.rows.length)
-    : R.loading ? LOADING_HTML
-    : `<div class="empty">${esc(R.empty || 'Nothing matches.')}</div>`);
+  const shown = () => { rkeys = R.rows.map((r) => r.key); rmore = R.total > R.rows.length; stepButtons(); };
+  if (agDraw(host, (k) => openReading(k))) { shown(); deskSources(); return; } // --- web-agentic --- the edition
+  // --- reader order --- the blyg's rank, as deep as shown; a list that
+  // moved keeps what it shows until its rank is in (web-reading.js).
+  if (!rankEnsure(Math.max(1, rlimit - rgrown)) || host._listId !== listId()) {
+    // The same list drawn again keeps every card it showed: what came in
+    // above deepens the page (core.js `keptDepth`).
+    if (host._listId === listId()) {
+      const drawn = new Set([...host.querySelectorAll('.card[data-key]')].map((c) => c.dataset.key));
+      const was = rlimit;
+      rlimit = keptDepth(drawn, rlimit, (n) => {
+        if (n !== asked) { R = JSON.parse(S.B.reading_page(now(), rq, false, n)); asked = n; }
+        return R.rows.map((r) => r.key);
+      }, R.total - (host._total ?? R.total));
+      rgrown += rlimit - was;
+    }
+    shown();
+    drawList(host, orderBarHtml(JSON.parse(S.B.wr_order_control())) + (R.rows.length && !S.readingFill
+      ? R.rows.map(cardHtml).join('') + moreLine(R.total - R.rows.length)
+      : R.loading || S.readingFill ? LOADING_HTML
+      : `<div class="empty">${esc(R.empty || 'Nothing matches.')}</div>`), listId());
+    host._total = R.total;
+  }
   host.querySelector('.card.cur')?.classList.remove('cur');
   if (rcur) host.querySelector(`.card[data-key="${CSS.escape(rcur)}"]`)?.classList.add('cur');
   deskSources(); // --- web-reading --- the sources pane --- end web-reading ---
@@ -175,9 +203,10 @@ const moreLine = (n) => (n > 0 ? `<div class="empty stream-more">${n} more…</d
 function moreReading() {
   if (S.layout !== 'desk' || view !== 'reading' || !rmore) return;
   const R = JSON.parse(S.B.reading_range(now(), rq, false, rkeys.length, RPAGE));
-  if (!R.rows.length || R.total <= rkeys.length) { rlimit = rkeys.length + RPAGE; renderReading(); return; }
+  if (!R.rows.length || R.total <= rkeys.length) { rlimit = rkeys.length + RPAGE; rgrown = 0; renderReading(); return; }
   rkeys = rkeys.concat(R.rows.map((r) => r.key));
   rlimit = rkeys.length;
+  rgrown = 0;
   rmore = R.total > rkeys.length;
   drawMore($('#d-stream'), R.rows.map(cardHtml).join('') + moreLine(R.total - rkeys.length));
 }
@@ -373,8 +402,22 @@ function openReading(key, { keepOrder = false } = {}) {
   render();
   stepButtons();
 }
-function readAction(a, key = rcur, passage = '') {
+async function readAction(a, key = rcur, passage = '') {
   if (!key) return;
+  // --- web 0.80 --- a selected passage: the blyg makes the stub.
+  if (a === 'reply' && passage.trim()) {
+    const { stubOnBlyg, stubSaid } = await import('./stub.js');
+    const o = await stubOnBlyg(key, passage, { B: S.B, call, note: (t) => toast(esc(t), 6000) });
+    if (o.signIn) { S.live?.signIn(); return; }
+    if (o.error) { toast(esc(o.error), 4800); return; }
+    if (o.id) {
+      const said = stubSaid(o);
+      if (said) toast(esc(said));
+      omni.value = '';
+      openSelected(); touched(); persist({ quiet: true });
+      return;
+    }
+  }
   if (a === 'reply' || a === 'quote') {
     const o = JSON.parse(a === 'reply' ? S.B.reply_to(key, passage, now()) : S.B.quote_new(key, passage, now()));
     if (o.action === 'create') {
@@ -424,7 +467,7 @@ export function initDesk() {
   omni.addEventListener('focus', () => { if (view === 'posts') { mode = 'search'; render(); } });
   omni.addEventListener('input', () => {
     if (view === 'blyg') setView('posts');
-    if (view === 'reading') { rq = omni.value; rlimit = RPAGE; $('#d-stream').scrollTop = 0; render(); return; }
+    if (view === 'reading') { rq = omni.value; rlimit = RPAGE; rgrown = 0; render(); return; }
     S.B.set_query(omni.value); render({ loadEditor: true });
   });
   omni.addEventListener('keydown', (e) => {
@@ -433,7 +476,7 @@ export function initDesk() {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         stepPost(e.key === 'ArrowDown' ? 1 : -1, { slide: false });
-      } else if (e.key === 'Escape') { omni.value = ''; rq = ''; rlimit = RPAGE; render(); }
+      } else if (e.key === 'Escape') { omni.value = ''; rq = ''; rlimit = RPAGE; rgrown = 0; render(); }
       else if (e.key === 'Tab' && !e.shiftKey) {
         // Tab goes on to the list (the open card, else the first), not
         // through the sources pane first; ⇧Tab from a card reaches it.
@@ -492,6 +535,7 @@ export function initDesk() {
   }));
   // --- web-writing ---
   Wr.attachEditor(ed);
+  Wr.mountFormat($('#d-fmt'), ed); // --- web 0.78 --- the Aa row
   Wr.setWritingHooks('desk', { openEditor: () => openSelected(), afterDelete: () => render({ loadEditor: true }) });
   $('#d-wfork').addEventListener('click', () => Wr.askFork(rcur));
   // --- end web-writing ---
@@ -506,6 +550,8 @@ export function initDesk() {
     onTap: (key) => openReading(key),
   });
   $('#d-stream').addEventListener('click', (e) => {
+    const o = e.target.closest('.orderbar [data-order]'); // --- reader order ---
+    if (o) { chooseOrder(o.dataset.order); return; }
     const b = e.target.closest('.acts [data-act]'); if (!b) return;
     readAction(b.dataset.act, b.dataset.key);
   });
@@ -518,12 +564,23 @@ export function initDesk() {
     $('#d-moreMenu').hidden = !open;
     $('#d-moreRA').setAttribute('aria-expanded', String(open));
   };
+  // --- web 0.80 --- Reply with text selected in the post quotes just that
+  // passage (studio 0.80.0): read the selection before the press clears it.
+  let picked = '';
+  const selectedPassage = () => {
+    const sel = window.getSelection?.();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return '';
+    return $('#d-post').contains(sel.getRangeAt(0).commonAncestorContainer) ? String(sel).trim() : '';
+  };
+  $('#d-ractions').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-ra="reply"]')) picked = selectedPassage(); });
   $('#d-ractions').addEventListener('click', (e) => {
     if (e.target.closest('#d-moreRA')) { moreMenu($('#d-moreMenu').hidden); return; }
     const b = e.target.closest('[data-ra]');
     if (!b) return;
     moreMenu(false);
-    readAction(b.dataset.ra);
+    const passage = b.dataset.ra === 'reply' ? (picked || selectedPassage()) : '';
+    picked = '';
+    readAction(b.dataset.ra, rcur, passage);
   });
   document.addEventListener('click', (e) => { if (!e.target.closest('#d-ractions .ra-more')) moreMenu(false); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#d-moreMenu').hidden) { moreMenu(false); $('#d-moreRA').focus(); } });
@@ -545,6 +602,7 @@ export function initDesk() {
     if (e.ctrlKey && !e.shiftKey && (code === 'Digit1' || code === 'Digit2')) { e.preventDefault(); hud(code === 'Digit1' ? KEYS.posts : KEYS.reading); setView(code === 'Digit1' ? 'posts' : 'reading'); omni.focus(); }
     else if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && code === 'KeyF' && view === 'posts') { e.preventDefault(); hud(KEYS.filter); toast(esc(pickFilter('next', mode === 'edit'))); render({ loadEditor: mode !== 'edit' }); } // --- web-parity ---
     else if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && code === 'KeyA' && view === 'reading') { e.preventDefault(); hud(KEYS.markAll); wrGo('markall'); } // --- web-parity ---
+    else if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && code === 'KeyO' && view === 'reading') { if (toggleOrder()) { e.preventDefault(); hud(KEYS.order); } } // --- reader order ---
     else if (e.ctrlKey && !e.shiftKey && code === 'Digit3') { e.preventDefault(); hud(KEYS.blyg); setView('blyg'); $('#d-hub [data-hub]')?.focus(); }
     else if (mod && e.key === 'Enter') { e.preventDefault(); hud(KEYS.publish); askPublish(); }
     else if (mod && e.shiftKey && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); hud(KEYS.del); askDelete(); }

@@ -411,6 +411,29 @@ export class Burrow {
         }
     }
     /**
+     * The capture sheet's counter: `fragment · 214 / 1000` and its level.
+     * @param {string} text
+     * @returns {string}
+     */
+    static capture_counter(text) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(text, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_capture_counter(retptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * Quick capture: keep the text as a scratch note, or publish it (a
      * long one as a thread, as promotion chooses). Offline, publishing
      * keeps it as a note.
@@ -427,29 +450,6 @@ export class Burrow {
             const ptr0 = passStringToWasm0(text, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
             const len0 = WASM_VECTOR_LEN;
             wasm.burrow_capture(retptr, this.__wbg_ptr, ptr0, len0, publish, now_ms);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred2_0 = r0;
-            deferred2_1 = r1;
-            return getStringFromWasm0(r0, r1);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
-        }
-    }
-    /**
-     * The capture sheet's counter: `fragment · 214 / 1000` and its level.
-     * @param {string} text
-     * @returns {string}
-     */
-    static capture_counter(text) {
-        let deferred2_0;
-        let deferred2_1;
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(text, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.burrow_capture_counter(retptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             deferred2_0 = r0;
@@ -635,14 +635,15 @@ export class Burrow {
         }
     }
     /**
+     * ⇧⌘⌫: what deleting the open post means (`vm::discard`).
      * @returns {string}
      */
-    delete() {
+    delete_check() {
         let deferred1_0;
         let deferred1_1;
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.burrow_delete(retptr, this.__wbg_ptr);
+            wasm.burrow_delete_check(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             deferred1_0 = r0;
@@ -654,15 +655,14 @@ export class Burrow {
         }
     }
     /**
-     * ⇧⌘⌫: what deleting the open post means (`vm::discard`).
      * @returns {string}
      */
-    delete_check() {
+    delete() {
         let deferred1_0;
         let deferred1_1;
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.burrow_delete_check(retptr, this.__wbg_ptr);
+            wasm.burrow_delete(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             deferred1_0 = r0;
@@ -699,15 +699,15 @@ export class Burrow {
         }
     }
     /**
-     * @param {number} now_ms
+     * ⌥⌘Z: whether the open post's unpublished changes can be discarded.
      * @returns {string}
      */
-    discard(now_ms) {
+    discard_check() {
         let deferred1_0;
         let deferred1_1;
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.burrow_discard(retptr, this.__wbg_ptr, now_ms);
+            wasm.burrow_discard_check(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             deferred1_0 = r0;
@@ -719,15 +719,15 @@ export class Burrow {
         }
     }
     /**
-     * ⌥⌘Z: whether the open post's unpublished changes can be discarded.
+     * @param {number} now_ms
      * @returns {string}
      */
-    discard_check() {
+    discard(now_ms) {
         let deferred1_0;
         let deferred1_1;
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.burrow_discard_check(retptr, this.__wbg_ptr);
+            wasm.burrow_discard(retptr, this.__wbg_ptr, now_ms);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             deferred1_0 = r0;
@@ -1441,6 +1441,36 @@ export class Burrow {
         }
     }
     /**
+     * --- web 0.78 --- [`Self::pick_targets`] in date order, as the
+     * desktop's `[[` picker lists them: `sort` is `newest` or `oldest`
+     * (the page keeps the last choice in this browser), by the post's
+     * date (your posts' last change, a read post's place in the order),
+     * then id.
+     * @param {string} query
+     * @param {string} sort
+     * @returns {string}
+     */
+    pick_targets_by(query, sort) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(query, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            const ptr1 = passStringToWasm0(sort, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len1 = WASM_VECTOR_LEN;
+            wasm.burrow_pick_targets_by(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred3_0 = r0;
+            deferred3_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * What [[ link and ❝ quote offer: your published posts, then what you
      * read, matching `query`.
      * @param {string} query
@@ -1585,6 +1615,26 @@ export class Burrow {
         }
     }
     /**
+     * ⌘⏎: what publishing the open post would do (`vm::publish_decision`).
+     * @returns {string}
+     */
+    publish_check() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_publish_check(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * The publish sheet's ⏎. Live, `remote_publish` for the page to send;
      * the sample blyg publishes at once (nothing leaves the page). ---
      * private items --- with the visibility the sheet chose, if any, and
@@ -1609,26 +1659,6 @@ export class Burrow {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
-        }
-    }
-    /**
-     * ⌘⏎: what publishing the open post would do (`vm::publish_decision`).
-     * @returns {string}
-     */
-    publish_check() {
-        let deferred1_0;
-        let deferred1_1;
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.burrow_publish_check(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred1_0 = r0;
-            deferred1_1 = r1;
-            return getStringFromWasm0(r0, r1);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -1660,6 +1690,109 @@ export class Burrow {
         }
     }
     /**
+     * --- web 0.80 --- What the post `key` answers, for its full view:
+     * the [`Irt`] as JSON, or `null`.
+     * @param {string} key
+     * @returns {string}
+     */
+    rd_irt(key) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_rd_irt(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * The blyg's new stub: into the store and open. `{id}` or `{error}`.
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    rd_stub_answer(status, body) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_rd_stub_answer(retptr, this.__wbg_ptr, status, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * --- web 0.80 --- Stub on a selected passage, made by the blyg
+     * (studio 0.80.0): `createItem {mode: "response", source, selection}`,
+     * so the passage is checked against the snapshot publish will check.
+     * `{req}`, or `{local: true}` where the stub is made here as before
+     * (nothing selected, the demo, offline, your own post).
+     * @param {string} key
+     * @param {string} passage
+     * @returns {string}
+     */
+    rd_stub_request(key, passage) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            const ptr1 = passStringToWasm0(passage, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len1 = WASM_VECTOR_LEN;
+            wasm.burrow_rd_stub_request(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred3_0 = r0;
+            deferred3_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * The fallback when the blyg can't match the passage: the stub on the
+     * whole post, and studio's words for why. `{req, toast}` or
+     * `{local: true}`.
+     * @param {string} key
+     * @returns {string}
+     */
+    rd_stub_whole_request(key) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_rd_stub_whole_request(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * The reading post `key`'s copies elsewhere, as safe HTML (`""`: none).
      * @param {string} key
      * @returns {string}
@@ -1688,6 +1821,22 @@ export class Burrow {
      */
     reading_dirty() {
         const ret = wasm.burrow_reading_dirty(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * A first page of `GET /api/reading/imported` (its JSON body), read
+     * with no ETag kept (the first check after a reload: ETags live in
+     * memory only): whether every row on it is held as it is there (same
+     * version, read mark, date, state, thumb and hoppers). Then the list
+     * didn't move at its head, as a 304 would have said, and isn't read
+     * whole again (a reload read all its pages every time).
+     * @param {string} body
+     * @returns {boolean}
+     */
+    reading_head_same(body) {
+        const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.burrow_reading_head_same(this.__wbg_ptr, ptr0, len0);
         return ret !== 0;
     }
     /**
@@ -2074,6 +2223,287 @@ export class Burrow {
         }
     }
     /**
+     * The answer to `action` (`notice`, `mark`, `withdraw`): `{toast}`
+     * saying what was done (also kept at the top of the page), or
+     * `{error}` naming each refusal (one result per thread, in order). The
+     * list and the queue are read again.
+     * @param {string} action
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    sr_acted(action, status, body) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(action, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            const ptr1 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len1 = WASM_VECTOR_LEN;
+            wasm.burrow_sr_acted(retptr, this.__wbg_ptr, ptr0, len0, status, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred3_0 = r0;
+            deferred3_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * An action on blocked threads (`notice`, `mark`, `withdraw`) for the
+     * server ids in `sids_json`: `{req, confirm}` (`confirm`: what to ask
+     * first, or null) or `{error}`.
+     * @param {string} action
+     * @param {string} sids_json
+     * @returns {string}
+     */
+    sr_action_request(action, sids_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(action, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            const ptr1 = passStringToWasm0(sids_json, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len1 = WASM_VECTOR_LEN;
+            wasm.burrow_sr_action_request(retptr, this.__wbg_ptr, ptr0, len0, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred3_0 = r0;
+            deferred3_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * Refresh All's question: `{title, body}`.
+     * @returns {string}
+     */
+    sr_all_prompt() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_sr_all_prompt(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Fine: dismiss entry `id`. `{req}` or `{error}`.
+     * @param {string} id
+     * @returns {string}
+     */
+    sr_dismiss_request(id) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(id, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_sr_dismiss_request(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * The dismissal's answer: `{gone}` (dismissed, or not open any more),
+     * or `{error, code}`.
+     * @param {string} id
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    sr_dismissed(id, status, body) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(id, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            const ptr1 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len1 = WASM_VECTOR_LEN;
+            wasm.burrow_sr_dismissed(retptr, this.__wbg_ptr, ptr0, len0, status, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred3_0 = r0;
+            deferred3_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * Check again: the runs and the queue are read again when next shown.
+     */
+    sr_forget_all() {
+        wasm.burrow_sr_forget_all(this.__wbg_ptr);
+    }
+    /**
+     * What Stale Refs still has to read: `{runs, queue}`, each a path, or
+     * null when read already or not offered.
+     * @returns {string}
+     */
+    sr_paths() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_sr_paths(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * `GET /api/editorial-queue`'s answer: `{n}` or `{error, code}`.
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    sr_queue_loaded(status, body) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_sr_queue_loaded(retptr, this.__wbg_ptr, status, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * What a run did, for the `scope` it was asked with: `{toast}` (Run
+     * now, Refresh All), `{outcome}` (a row: kept on it and at the top),
+     * or `{error, code}`. Everything is read again after.
+     * @param {string} scope
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    sr_ran(scope, status, body) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(scope, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            const ptr1 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len1 = WASM_VECTOR_LEN;
+            wasm.burrow_sr_ran(retptr, this.__wbg_ptr, ptr0, len0, status, ptr1, len1);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred3_0 = r0;
+            deferred3_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * A run now: `scope` is `now` (as the schedule would), `all` (Refresh
+     * All) or a thread's server id (its row). `{req}` or `{error}`.
+     * @param {string} scope
+     * @returns {string}
+     */
+    sr_run_request(scope) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(scope, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_sr_run_request(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * `GET /api/quote-refresh/runs`'s answer: `{n}` or `{error, code}`.
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    sr_runs_loaded(status, body) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_sr_runs_loaded(retptr, this.__wbg_ptr, status, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * Stale Refs beside the stale list (`upd_view`): `{note, canRuns,
+     * canRun, canQueue, canAct, canDismiss, schedule, runs, runsError,
+     * outcome, flags, queueError}`. `schedule` is null until the settings
+     * are read; `runs` are lines, newest first.
+     * @param {number} now_ms
+     * @returns {string}
+     */
+    sr_view(now_ms) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_sr_view(retptr, this.__wbg_ptr, now_ms);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * The debounce ran out and the page wrote the store to IndexedDB: the
      * demo's push. `phase` is `"syncing"` then `"synced"`.
      * @param {string} phase
@@ -2102,6 +2532,13 @@ export class Burrow {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
         }
+    }
+    /**
+     * The editor was given the open post's text from outside (the blyg's
+     * copy, a conflict choice, a restore): that is the baseline now.
+     */
+    tk_given() {
+        wasm.burrow_tk_given(this.__wbg_ptr);
     }
     /**
      * @returns {string}
@@ -2374,6 +2811,31 @@ export class Burrow {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * --- web 0.78 --- `POST /api/media`'s answer to an avatar upload
+     * (Settings): `{id, url}` to put in the form, or `{error}`.
+     * @param {number} status
+     * @param {string} body
+     * @returns {string}
+     */
+    w_avatar_answer(status, body) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(body, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_w_avatar_answer(retptr, this.__wbg_ptr, status, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
         }
     }
     /**
@@ -2700,6 +3162,9 @@ export class Burrow {
             wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
         }
     }
+    w_mention_close() {
+        wasm.burrow_w_mention_close(this.__wbg_ptr);
+    }
     /**
      * Typing in the editor: whether the `@` list is open, and its rows.
      * `old` is the text before this input, `caret` the caret after it
@@ -2729,9 +3194,6 @@ export class Burrow {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
         }
-    }
-    w_mention_close() {
-        wasm.burrow_w_mention_close(this.__wbg_ptr);
     }
     /**
      * A row of the `@` list picked: `{from, to, insert}` (UTF-16) for the
@@ -3466,6 +3928,26 @@ export class Burrow {
         }
     }
     /**
+     * The open post's Withdraw: a confirmation, or why not.
+     * @returns {string}
+     */
+    w_withdraw_check() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_w_withdraw_check(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * Withdraw `id` (confirmed), with an optional note.
      * @param {string} id
      * @param {string} note
@@ -3493,26 +3975,6 @@ export class Burrow {
         }
     }
     /**
-     * The open post's Withdraw: a confirmation, or why not.
-     * @returns {string}
-     */
-    w_withdraw_check() {
-        let deferred1_0;
-        let deferred1_1;
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.burrow_w_withdraw_check(retptr, this.__wbg_ptr);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred1_0 = r0;
-            deferred1_1 = r1;
-            return getStringFromWasm0(r0, r1);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
-        }
-    }
-    /**
      * The toast after a withdrawal the blyg confirmed.
      * @param {string} id
      * @param {string} note
@@ -3536,29 +3998,6 @@ export class Burrow {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
-        }
-    }
-    /**
-     * Under an open post: `{served, on, placement, blyg, own, why}`.
-     * @param {string} key
-     * @returns {string}
-     */
-    wr_bg(key) {
-        let deferred2_0;
-        let deferred2_1;
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.burrow_wr_bg(retptr, this.__wbg_ptr, ptr0, len0);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred2_0 = r0;
-            deferred2_1 = r1;
-            return getStringFromWasm0(r0, r1);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
         }
     }
     /**
@@ -3618,6 +4057,29 @@ export class Burrow {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred4_0, deferred4_1, 1);
+        }
+    }
+    /**
+     * Under an open post: `{served, on, placement, blyg, own, why}`.
+     * @param {string} key
+     * @returns {string}
+     */
+    wr_bg(key) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_bg(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
         }
     }
     /**
@@ -3913,6 +4375,43 @@ export class Burrow {
         }
     }
     /**
+     * --- hoppers --- The hopper `id`'s memberships, read (a JSON array).
+     * @param {string} id
+     * @param {string} members_json
+     */
+    wr_hopper_members(id, members_json) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(members_json, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+        const len1 = WASM_VECTOR_LEN;
+        wasm.burrow_wr_hopper_members(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+    }
+    /**
+     * --- hoppers --- Before the hopper `id` is shown: the memberships to
+     * read for its order (`{path, query, limit}`, every page, then
+     * `wr_hopper_members`), or `null` (read this session, or the demo).
+     * @param {string} id
+     * @returns {string}
+     */
+    wr_hopper_wants(id) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(id, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_hopper_wants(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * The Hoppers screen.
      * @returns {string}
      */
@@ -4010,6 +4509,26 @@ export class Burrow {
         }
     }
     /**
+     * Every subscription as OPML 2.0, for another reader.
+     * @returns {string}
+     */
+    wr_opml_export() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_wr_opml_export(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * An OPML file to import: its feeds, each marked when you follow it
      * already (`blyg_core::opml`), or `{error}`.
      * @param {string} text
@@ -4034,15 +4553,24 @@ export class Burrow {
         }
     }
     /**
-     * Every subscription as OPML 2.0, for another reader.
+     * Whether capabilities have been read, so `wr_can` is final.
+     * @returns {boolean}
+     */
+    wr_ops_known() {
+        const ret = wasm.burrow_wr_ops_known(this.__wbg_ptr);
+        return ret !== 0;
+    }
+    /**
+     * The order control over the list (desk and phone): `{value, label,
+     * note, shown, options}`, shown where the list follows the Feed.
      * @returns {string}
      */
-    wr_opml_export() {
+    wr_order_control() {
         let deferred1_0;
         let deferred1_1;
         try {
             const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            wasm.burrow_wr_opml_export(retptr, this.__wbg_ptr);
+            wasm.burrow_wr_order_control(retptr, this.__wbg_ptr);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             deferred1_0 = r0;
@@ -4052,14 +4580,6 @@ export class Burrow {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
         }
-    }
-    /**
-     * Whether capabilities have been read, so `wr_can` is final.
-     * @returns {boolean}
-     */
-    wr_ops_known() {
-        const ret = wasm.burrow_wr_ops_known(this.__wbg_ptr);
-        return ret !== 0;
     }
     /**
      * The post a peek read, as last shown.
@@ -4152,6 +4672,31 @@ export class Burrow {
         }
     }
     /**
+     * Make public, step one: live, `{req}` reads the item's collections
+     * (asked when the question is, so one changed a moment ago is named);
+     * the demo answers `{question, confirm}` at once.
+     * @param {string} key
+     * @returns {string}
+     */
+    wr_raise_begin(key) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_raise_begin(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * Make public, confirmed: a fresh publish at `visibility: "public"`,
      * named in this action, so a default changed meanwhile can't turn it
      * into another private version. Live, `remote_publish`; the demo
@@ -4168,31 +4713,6 @@ export class Burrow {
             const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
             const len0 = WASM_VECTOR_LEN;
             wasm.burrow_wr_raise(retptr, this.__wbg_ptr, ptr0, len0, now_ms);
-            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
-            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
-            deferred2_0 = r0;
-            deferred2_1 = r1;
-            return getStringFromWasm0(r0, r1);
-        } finally {
-            wasm.__wbindgen_add_to_stack_pointer(16);
-            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
-        }
-    }
-    /**
-     * Make public, step one: live, `{req}` reads the item's collections
-     * (asked when the question is, so one changed a moment ago is named);
-     * the demo answers `{question, confirm}` at once.
-     * @param {string} key
-     * @returns {string}
-     */
-    wr_raise_begin(key) {
-        let deferred2_0;
-        let deferred2_1;
-        try {
-            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-            const ptr0 = passStringToWasm0(key, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
-            const len0 = WASM_VECTOR_LEN;
-            wasm.burrow_wr_raise_begin(retptr, this.__wbg_ptr, ptr0, len0);
             var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
             var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
             deferred2_0 = r0;
@@ -4229,6 +4749,91 @@ export class Burrow {
         } finally {
             wasm.__wbindgen_add_to_stack_pointer(16);
             wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
+     * [`Self::wr_rank_loaded`] for a read planned when the list was the
+     * plan's `gen`: a list that came in since (the read was under way)
+     * leaves the rank stale, to be read again, and the stream held.
+     * Taken as fresh, the list was drawn with what came in on top, then
+     * moved a frame later (flow pass: sync-reading on the phone).
+     * @param {string} items_json
+     * @param {boolean} complete
+     * @param {number} generation
+     * @returns {string}
+     */
+    wr_rank_loaded_at(items_json, complete, generation) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(items_json, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_rank_loaded_at(retptr, this.__wbg_ptr, ptr0, len0, complete, generation);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * The rank's pages, read (`GET /api/reading?order=pace-layered`
+     * entries, a JSON array, top first); `complete`: they reached the
+     * list's end. Returns `{changed}`: whether the order it gives moved.
+     * @param {string} items_json
+     * @param {boolean} complete
+     * @returns {string}
+     */
+    wr_rank_loaded(items_json, complete) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(items_json, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.burrow_wr_rank_loaded(retptr, this.__wbg_ptr, ptr0, len0, complete);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred2_0 = r0;
+            deferred2_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
+     * Whether the blyg's rank should be read now, for a list showing
+     * `need` rows: `{path, query, limit, rows, hold}` (read pages until
+     * `rows` are in, or the list ends), or `null`. Due when the Feed is
+     * pace-layered on a blyg that keeps the order, and the rank is
+     * missing, older than the reading list, or shorter than the list.
+     * `hold`: the list moved under a rank already drawn, so the stream
+     * keeps what it shows until this read is in (web-reading.js
+     * `rankEnsure`): drawn at once, what came in went on top and pushed
+     * the page's last cards off, and the rank moved both back a moment
+     * later (flow pass: 25-30 cards at subscribe's confirm).
+     * @param {number} need
+     * @returns {string}
+     */
+    wr_rank_plan(need) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_wr_rank_plan(retptr, this.__wbg_ptr, need);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
         }
     }
     /**
@@ -4435,6 +5040,49 @@ export class Burrow {
             wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
         }
     }
+    /**
+     * The Subscriptions screen's trash group: `TrashView` as JSON.
+     * @param {number} now_ms
+     * @returns {string}
+     */
+    wr_trash_view(now_ms) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_wr_trash_view(retptr, this.__wbg_ptr, now_ms);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * The list on show, by what makes it the list it is (its source, lens
+     * and the Feed's order): the page keeps each one's place apart
+     * (`core.js` `drawList`), and adds its query and unread filter.
+     * @returns {string}
+     */
+    wr_view_id() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            wasm.burrow_wr_view_id(retptr, this.__wbg_ptr);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            deferred1_0 = r0;
+            deferred1_1 = r1;
+            return getStringFromWasm0(r0, r1);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export2(deferred1_0, deferred1_1, 1);
+        }
+    }
 }
 if (Symbol.dispose) Burrow.prototype[Symbol.dispose] = Burrow.prototype.free;
 
@@ -4557,6 +5205,38 @@ export class Pager {
     }
 }
 if (Symbol.dispose) Pager.prototype[Symbol.dispose] = Pager.prototype.free;
+
+/**
+ * The row's edit for the page: `{from, to, insert, start, end}` in UTF-16
+ * units of `text` (replace `from..to` with `insert`, then select
+ * `start..end` in the new text), or `{refused}` with the toast to show
+ * (empty: say nothing).
+ * @param {string} kind
+ * @param {string} text
+ * @param {number} from
+ * @param {number} to
+ * @returns {string}
+ */
+export function format_edit(kind, text, from, to) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passStringToWasm0(kind, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(text, wasm.__wbindgen_export3, wasm.__wbindgen_export4);
+        const len1 = WASM_VECTOR_LEN;
+        wasm.format_edit(retptr, ptr0, len0, ptr1, len1, from, to);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        deferred3_0 = r0;
+        deferred3_1 = r1;
+        return getStringFromWasm0(r0, r1);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+        wasm.__wbindgen_export2(deferred3_0, deferred3_1, 1);
+    }
+}
 
 /**
  * The `lang` of the preview pages (`en` until set): the desktop's `lang`
