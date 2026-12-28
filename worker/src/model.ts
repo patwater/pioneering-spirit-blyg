@@ -34,6 +34,14 @@ import { parseEnabledExtensions } from "./extensions/names.ts";
 import { parseBackgroundRules } from "./background.ts";
 import { absolutizeHtml, authoredText, contentHash, escapeHtml, isFollowableUrl, newId, nowIso, visibleMedia } from "./util.ts";
 
+/** Bounds of the clip settings (row 190): what a value may be, not what it defaults to. */
+export const VIDEO_CLIP_MB = { min: 1, max: 500 } as const;
+export const VIDEO_CLIPS_MAX = { min: 0, max: 100000 } as const;
+function boundedInt(raw: string | undefined, bounds: { min: number; max: number }) {
+  const n = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : NaN;
+  return Number.isSafeInteger(n) && n >= bounds.min && n <= bounds.max ? n : undefined;
+}
+
 export { MathPublishError, TkPublishError, TransclusionResolveError };
 
 /** Thrown by publish() when the *published* (TK-stripped) fragment length exceeds the studio cap (§2.7). */
@@ -171,6 +179,9 @@ export function settingsFromMap(map: Record<string, string>): Settings {
     // setup writes "daily" for a new install (blygger-spec docs/quote-refresh-plan.md §8.6).
     quote_refresh: (["hourly", "every-6-hours", "daily", "weekly"] as const).find((f) => f === map.quote_refresh) ?? "manual",
     quote_refresh_limit: ([10, 25, 50, 100, 250] as const).find((n) => String(n) === map.quote_refresh_limit) ?? 25,
+    // Free-tier heuristics by default (row 190): an operator who pays for more raises them.
+    video_clip_mb: boundedInt(map.video_clip_mb, VIDEO_CLIP_MB) ?? 7,
+    video_clips_max: boundedInt(map.video_clips_max, VIDEO_CLIPS_MAX) ?? 100,
     // Default on: an existing deployment's behaviour must not change under it.
     accept_mentions: map.accept_mentions !== "off",
     // On by default (Venkat, session 28). The argument for off was that a
@@ -443,11 +454,13 @@ async function publishScoped(db: D1Database, item: ItemRow, note: string | null,
   }
 
   // An `impyrt` scope carries its provenance in the grammar (decision #37):
-  // generated elsewhere, so no sources are declared and `model` appears only if
-  // the author wrote it. Never `at` — when it was generated is not known here.
+  // generated elsewhere, so `model` appears only if the author wrote it, and its
+  // sources are those the save path recorded for the names in its slot (decision
+  // #125, studio#211), none when it names none. Never `at`: when it was generated
+  // is not known here.
   const cache = publishedProvenance(item, working, comments.ranges);
   const provenanceCache: (ScopeProvenance | null)[] = scopes.map((s, i) =>
-    s.imported ? { sources: [], ...(s.imported.model ? { model: s.imported.model } : {}) } : cache[i] ?? null,
+    s.imported ? { sources: cache[i]?.sources ?? [], ...(s.imported.model ? { model: s.imported.model } : {}), ...(cache[i]?.private ? { private: true as const } : {}) } : cache[i] ?? null,
   );
   const hasProvenance = scopes.map((_, i) => provenanceCache[i] != null);
   const annotated = annotateGenerated(strippedMd, spans, hasProvenance);
@@ -561,8 +574,11 @@ async function publishScoped(db: D1Database, item: ItemRow, note: string | null,
       .bind(item.id, version, shown, item.id, item.id, item.revision),
     // The agreed citation goes back into the working copy as well, or the copy
     // keeps citing the older version and differs from what it just published.
-    db.prepare("UPDATE items SET status = 'public', kind = ?, version = ?, dirty = 0, updated = ?, stub_of = ?, revision = revision + 1 WHERE id = ? AND revision = ?")
-      .bind(kind, version, now, stubJson, item.id, item.revision),
+    // An item's date is its first public appearance, not the day its draft was
+    // started (studio#247); later versions keep it. SQLite reads the old row,
+    // so version = 0 here means this publish is the first.
+    db.prepare("UPDATE items SET status = 'public', kind = ?, created = CASE WHEN version = 0 THEN ? ELSE created END, version = ?, dirty = 0, updated = ?, stub_of = ?, revision = revision + 1 WHERE id = ? AND revision = ?")
+      .bind(kind, now, version, now, stubJson, item.id, item.revision),
     // A publish needs every quote to resolve, so a thread waiting on the editorial
     // queue as blocked is settled by publishing (blygger-spec quote-refresh-plan §9.4).
     closeBlockedEntry(db, item.id, version, now),
@@ -639,8 +655,10 @@ export async function publishPrivately(db: D1Database, item: ItemRow, note: stri
   const committed = await db.batch([
     db.prepare("INSERT INTO private_versions (item_id, version, content_md, content_html, published_at, note, author_json) SELECT id, ?, content_md, ?, ?, ?, ? FROM items WHERE id = ? AND revision = ? AND version = 0")
       .bind(version, html, now, note, storedByline(settings, ourOrigin ?? settings.site_url), item.id, item.revision),
-    db.prepare("UPDATE items SET status = 'private', dirty = 0, updated = ?, revision = revision + 1 WHERE id = ? AND revision = ? AND version = 0")
-      .bind(now, item.id, item.revision),
+    // A first private version dates the item too (studio#247); a later public
+    // publish dates it again, from its first public appearance.
+    db.prepare("UPDATE items SET status = 'private', created = CASE WHEN status = 'draft' THEN ? ELSE created END, dirty = 0, updated = ?, revision = revision + 1 WHERE id = ? AND revision = ? AND version = 0")
+      .bind(now, now, item.id, item.revision),
   ]);
   if (!committed[1].meta.changes) throw new ItemRevisionConflict(item.id, item.revision);
   return version;

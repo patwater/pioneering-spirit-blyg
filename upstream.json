@@ -2,9 +2,9 @@
   "repo": "https://github.com/blygger/blygger-studio.git",
   "package": "@blygger/studio",
   "path": ".",
-  "tag": "v0.80.0",
-  "version": "0.80.0",
-  "commit": "04feec73c56b78abd846ccaa31b57aecd70f6229",
-  "date": "2026-12-12",
+  "tag": "v0.86.0",
+  "version": "0.86.0",
+  "commit": "6dd6d1d320a022072485917341478b2c8c6fef3b",
+  "date": "2026-12-26",
   "note": "worker/ is a verbatim copy of this repository at this release (minus .git and .github). Update it with `npm run upgrade-worker`, never by hand."
 }

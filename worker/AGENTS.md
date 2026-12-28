@@ -737,7 +737,8 @@ project's **local config**; it adds to the base and never replaces it.
 - **Verification (W2):** tests plus a real click-through on a node; for key changes see the Anthropic-keys section above.
 - **Wrap-up extras (after W5):** update `../blygger-spec/ROADMAP.md` (W5b in `../blygger-spec/CLAUDE.md`)
 - **Deploy policy:** `wrangler`-based; authenticate with `wrangler login`, always `--name` for secrets; only on request.
-- **Carry-overs (S6):** none
+- **Carry-overs (S6):** none.
+- **Python environment (checked 2026-12-24, session 109):** no Python in the build or tests. `scripts/formatting-baseline-optimize.py` needs ortools and documents an isolated `uv run --with ortools`.
 
 <!-- BEGIN @tanstack/oracles (template 4) -->
 

@@ -74,6 +74,8 @@ const fields = [
   "agenticFrequency",
   "quoteRefresh",
   "quoteRefreshLimit",
+  "videoClipMb",
+  "videoClipsMax",
   "agenticTitle",
   "aiStylePrompt",
   "changelogDisplay",
@@ -129,7 +131,40 @@ export function SettingsPage() {
     </>
   );
 }
+/**
+ * A whole number between min and max that can be edited freely (session 106: clamping on every
+ * keystroke turned an emptied field back into its minimum, so the first digit could not be
+ * replaced). What is typed stays as typed; a value in range is passed on at once, and leaving
+ * the field clamps it and shows the value kept.
+ */
+function WholeNumberInput({ id, min, max, value, onValue }: { id: string; min: number; max: number; value: number; onValue: (value: number) => void }) {
+  const [text, setText] = useState(String(value));
+  const editing = useRef(false);
+  useEffect(() => {
+    if (!editing.current) setText(String(value));
+  }, [value]);
+  const parsed = (raw: string) => (/^\d+$/.test(raw.trim()) ? Number(raw.trim()) : null);
+  return (
+    <input id={id} type="number" inputMode="numeric" min={min} max={max} step={1} value={text}
+      onFocus={() => { editing.current = true; }}
+      onChange={(event) => {
+        setText(event.target.value);
+        const next = parsed(event.target.value);
+        if (next !== null && next >= min && next <= max) onValue(next);
+      }}
+      onBlur={() => {
+        editing.current = false;
+        const next = parsed(text);
+        const kept = next === null ? value : Math.min(max, Math.max(min, next));
+        onValue(kept);
+        setText(String(kept));
+      }} />
+  );
+}
+
 function SettingsForm({ initial }: { initial: Settings }) {
+  // The most one upload can carry, from the server (50 MB upload limit → 49 MB of clip by default).
+  const clipCeiling = initial.videoClipMbCeiling ?? 7;
   const [form, setForm] = useState(() => {
     const copy = editable(initial);
     if (!copy.timezone)
@@ -455,6 +490,35 @@ function SettingsForm({ initial }: { initial: Settings }) {
             published.
           </p>
         )}
+      </section>
+      <section className="card" id="video-clips">
+        <h3 className="card-h">video clips</h3>
+        <p className="hint">
+          Short MP4 or WebM clips upload like images and play inline, stored in Cloudflare R2
+          beside your images.
+        </p>
+        <div className="field">
+          <label htmlFor="video_clip_mb">Largest clip (MB)</label>
+          <WholeNumberInput id="video_clip_mb" min={1} max={clipCeiling} value={form.videoClipMb}
+            onValue={(value) => change('videoClipMb', value)} />
+          <p className="hint">
+            Default 7 MB: a few seconds straight off a phone, about 20 seconds at 720p. Max {clipCeiling} MB,
+            the most one upload can carry. Larger clips fill the free storage sooner (see below). Use a video
+            service like YouTube for bigger videos, and link or embed them.
+          </p>
+        </div>
+        <div className="field">
+          <label htmlFor="video_clips_max">Most clips</label>
+          <WholeNumberInput id="video_clips_max" min={0} max={100000} value={form.videoClipsMax}
+            onValue={(value) => change('videoClipsMax', value)} />
+          <p className="hint">
+            Default 100: at the default 7 MB each, at most about 700 MB, well inside R2&apos;s free
+            10 GB, which every blyg and bucket on your Cloudflare account shares. Now up to about{' '}
+            {(form.videoClipMb * form.videoClipsMax / 1000).toFixed(1)} GB. Going higher can use up the
+            free storage, and Cloudflare bills what is over it. 0 turns clip uploads off; clips
+            already published keep playing.
+          </p>
+        </div>
       </section>
       </section>
       <section className="settings-section" id="feed" aria-labelledby="feed-h">
@@ -1007,8 +1071,8 @@ function SettingsForm({ initial }: { initial: Settings }) {
           it makes editorial judgments about what you should see and how, which
           the Feed never does (the Feed uses AI only for structure, like folding
           small changes). This prompt is its brief. It will read your{' '}
-          <Link to="/signals">signals</Link> (thumbs, hoppers, stubs, forks and
-          quotes) to know what you have liked and engaged with. The assistant is
+          <Link to="/signals">signals</Link> (more / less like this, hoppers, stubs, forks and
+          quotes) to know what you want more of and have engaged with. The assistant is
           not built yet: the prompt is saved now so it can use it when it is.
         </p>
       </section>

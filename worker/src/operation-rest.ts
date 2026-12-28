@@ -7,17 +7,20 @@ import { conditionalOperation } from './conditional-operation.ts';
 import { failure, type MediaInput, type OperationInput } from './operation-types.ts';
 
 export async function multipartInput(form: FormData): Promise<MediaInput> {
-  const file = form.get('file');
+  const file = form.get('file'), poster = form.get('poster');
   return {
     ...(file instanceof File ? { file: { bytes: new Uint8Array(await file.arrayBuffer()), mime: file.type, name: file.name } } : {}),
     ...(typeof form.get('itemId') === 'string' ? { itemId: form.get('itemId') as string } : {}),
     ...(typeof form.get('alt') === 'string' ? { alt: form.get('alt') as string } : {}),
     ...(typeof form.get('expectedRevision') === 'string' ? { expectedRevision: Number(form.get('expectedRevision')) } : {}),
     inline: form.get('inline') === 'true',
+    ...(poster instanceof File ? { poster: { bytes: new Uint8Array(await poster.arrayBuffer()), mime: poster.type } } : {}),
   };
 }
 export async function executeRest(definition: OperationDefinition, c: Context<{ Bindings: Env }>) {
-  const input: OperationInput = { path: c.req.param(), query: c.req.query() };
+  // Hono 5 types absent keys as undefined; query() only returns keys that are present.
+  const query = Object.fromEntries(Object.entries(c.req.query()).filter((entry): entry is [string, string] => entry[1] !== undefined));
+  const input: OperationInput = { path: c.req.param(), query };
   const type = c.req.header('content-type');
   if (definition.route.request?.body) {
     // Preserve the declared JSON/form media gate used by Hono OpenAPI.

@@ -33,6 +33,7 @@ import { queryClient, collectionPollingOptions, collectionRefreshOptions, readin
 export { queryClient } from './query-client.ts';
 import { scoped } from './scoped.ts';
 import { createPacedDraftAction } from './paced-write.ts';
+import { noteUnresolvedSources } from './unresolved-sources.ts';
 import { createRowMutation } from './mutation.ts';
 import { sourceSchemas } from './data-schemas.ts';
 import { zGetItemResponse, zGetHopperResponse, zListItemsResponse, zListSubscriptionsResponse, zListHoppersResponse, zListSignalsResponse, zListReadingResponse, zListItemVersionsResponse, zListPrivateVersionsResponse, zListHopperMembershipsResponse, zListMentionsResponse, zListMentionGroupsResponse, zListThumbsResponse, zListInteractionsResponse, zListBrowseResponse } from '../../sdk/dist/schemas.js';
@@ -584,7 +585,7 @@ export function createDraftAction(id?: string, observedRevision?: number) {
       if (revision === undefined) throw new Error('Load the item revision before changing it');
       const path = { id: itemId }, condition = { expectedRevision: revision };
       switch (command.type) {
-        case 'upload': result = await unwrap(BlyggerApi.uploadMedia({ client, body: { file: command.file, inline: command.inline ? 'true' : 'false', itemId: itemId, ...condition } })); break;
+        case 'upload': result = await unwrap(BlyggerApi.uploadMedia({ client, body: { file: command.file, inline: command.inline ? 'true' : 'false', itemId: itemId, ...(command.poster ? { poster: command.poster } : {}), ...condition } })); break;
         case 'delete-media': result = await unwrap(BlyggerApi.deleteMedia({ client, path: { id: command.mediaId }, body: condition })); break;
         case 'refresh': result = await unwrap(BlyggerApi.refreshItem({ client, path, body: { ...condition, note: command.note } })); break;
         case 'save': result = await unwrap(BlyggerApi.updateItem({ client, path, body: { ...condition, contentMd: command.text, kind: command.kind } })); break;
@@ -607,6 +608,8 @@ export function createDraftAction(id?: string, observedRevision?: number) {
       }
     }
     if (result && 'revision' in result && typeof result.revision === 'number') revision = result.revision;
+    // A save says which named impyrt sources it could not resolve (studio#211).
+    if (command.type === 'save') noteUnresolvedSources(itemId!, (result as { unresolvedSources?: string[] }).unresolvedSources);
     // Finish read-back inside the handler, before another command starts.
     if (command.type === 'save' || command.type === 'update') {
       const item = result as { version: number };

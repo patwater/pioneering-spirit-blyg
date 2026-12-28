@@ -18,7 +18,273 @@ not have its own repo until session 26.
 
 ---
 
-## Unreleased
+## 0.86.0 — Hono 5
+
+**The Studio runs on Hono 5** (#261), the web framework under every route:
+public pages, the owner API, OAuth and MCP. Behaviour is meant to be
+unchanged. Hono 5 is ESM only, drops its bundled runtime adapters (the Studio
+used none) and tightens several behaviours: absent query keys are typed as
+missing, `c.json()` refuses values that are not JSON, wildcard routes match the
+same way in every router, and the request body is cached from a single source.
+The one code change is in the REST operation runner, which now keeps only the
+query keys that are present. Node's minimum stays 22.24.0.
+
+Contract unchanged (7.10.0); SDK unchanged.
+**Migrations:** none.
+
+## 0.85.0 — The site avatar is the favicon; dependency updates
+
+**Public pages use the site avatar as their favicon** (PR #255, Craig
+Parravicini). When the blyg has an avatar set in Settings, every public page
+links it as `<link rel="icon">`, so a browser tab or bookmark shows the blyg's
+own picture instead of a generic icon. Nothing changes when no avatar is set.
+
+**Dependency updates** (PR #260, split from Renovate's #241): the minor and
+patch releases of better-auth and its OAuth provider (1.7.31), the
+TanStack libraries, markdown-it 15.1.1, temml 0.14.1, @base-ui/react 1.10.0,
+the MCP SDK 2.6.0, wrangler 4.176.0, Playwright 1.66.1 and its CI image, and
+about fifteen more. temml 0.14.1 now draws `\overline` and `\underline` in
+Core MathML itself; the published markup is the same as before apart from a
+`class` on the element. The major upgrades (vitest 5, fast-check 5, hono 5,
+Node 26 and others) are not in this release; their order is in studio#261.
+
+Tests only: the mixed editor oracle now covers a newline typed inside a
+selected code fence (PR #259).
+
+Contract unchanged (7.10.0); SDK unchanged.
+**Migrations:** none.
+
+## 0.84.0 — OAuth grants last while they are used
+
+**A grant ends after 90 days without a refresh, not at a fixed deadline**
+(studio#245, PR #250, Kyle Mathews). Before, every OAuth grant ended 30 days
+after the owner's Studio sign-in, even when its client refreshed every day, so
+agents such as a coauthor lost access on a date and needed a fresh sign-in.
+Now a grant with `offline_access` lasts while its client keeps refreshing it,
+and ends after 90 days without a refresh, on revoke or revoke-all, or when
+`COOKIE_SECRET` changes. Each refresh moves the grant's listed end to 90 days
+later. The owner's own Studio session stays at 30 days, and manual tokens keep
+their fixed 30-day end. Client access shows when an offline grant was last
+renewed.
+
+**Edges the open-ended lifetime exposed.** A rotated refresh token that comes
+back ends its grant at any age; a refresh token from before revoke-all or a
+secret rotation is refused before the provider rotates it; an access token
+works for its whole hour while its grant is live, even if the sign-in it was
+issued during ends; a disabled or missing client is refused.
+
+**Behaviour change for clients:** a refresh that drops `offline_access` from
+its scope is now refused with `invalid_scope`, and the refresh token keeps
+working. A refresh that sends no `scope`, or keeps `offline_access`, renews as
+before. Token introspection and UserInfo still report an access token inactive
+once the sign-in it was issued during ends. Details in `docs/client-access.md`.
+
+Eight new and six changed oracle laws in `auth-lifecycle` and the OAuth
+oracles. Contract unchanged (7.10.0); SDK unchanged.
+**Migrations:** `0075_oauth_grant_idle` (lists each pre-upgrade grant until its
+newest refresh token lapses). Apply it before deploying.
+
+## 0.83.0 — Text generated elsewhere can name its sources
+
+**An `impyrt` scope names what its text drew on** (studio#211, decision #125).
+Text generated outside the studio was marked with `[TK]impyrt=…[/TK]`, but it
+could not say which items or pages it used, so it published with `sources: []`
+and the blygs it drew on were never told. Now the instruction slot takes source
+names after the keyword and optional model:
+`[TK]impyrt model ![[id]] [a page](https://…)=text[/TK]`, or the same before
+`[=]`. The server resolves them on every save, by the order a directive uses,
+and is the only writer of the record. A name keeps the version it was first
+recorded at, so later saves don't move it. A new name resolves at its current
+version, and a removed one is dropped. Web pages are recorded as named, not
+fetched. At publish the recorded sources go into that scope's `generated[]`
+entry, and each remote source's blyg gets a `source` mention, as for text the
+studio generates. A scope that names nothing works as before.
+
+**Private and missing names.** A caller who can see private items may name
+one of their own: the record and the item take the private mark, so the item
+publishes only privately. To any other caller, that name resolves to nothing,
+the same as a missing id. A name that resolves to nothing never blocks a save:
+the response lists it in `unresolvedSources`, with no reason given, and the
+editor shows it under the draft.
+
+Contract 7.10.0 (`unresolvedSources` on item create and edit responses), SDK
+0.36.0. New oracles: `impyrt-grammar` (the slot's grammar) and
+`impyrt-sources` (recording, versions, private and missing names, publish and
+mentions). **Migrations:** none.
+
+## 0.82.3 — A post is dated from its first publish; one kind control in the editor
+
+**A post's date is the day it was first published** (studio#247, djinna). An
+item's `created` was set when its draft was started and never moved, so a post
+drafted on Monday and published on Wednesday showed Monday on its page, in
+`dt-published` and in its item document, while it sorted by its publish time.
+Now the first public version sets it to the publish time, and later versions
+keep it. A first private version dates the item too, and going public later
+dates it again from its first public appearance. Items published before this
+release keep the date they have.
+
+**The full editor switches fragment and thread with the composer's control**
+(studio#212, patwater; Venkat, session 106). A never-published draft shows the
+same worded fragment / thread toggle as the composer, above the toolbar. The
+two-arrows button in the toolbar and the "make this a thread" entry in the ⋯
+menu are gone.
+
+**Migrations:** none. Contract and SDK unchanged.
+
+## 0.82.2 — Clip settings edit freely; a refused upload leaves no draft; posters on iPad
+
+**The clip size and count fields can be retyped** (Venkat, session 106). They
+clamped on every keystroke, so deleting the only digit put 1 back (or 0 for the
+count) and a new number could not be typed. A field now takes what is typed,
+passes on any whole number in range at once, and clamps only when you leave it.
+
+**A refused upload from an empty composer leaves nothing behind.** Attaching to
+an empty composer saves a draft to attach to, and autosave stored the
+"uploading…" placeholder while the file went up. When the server refused the
+file (too big, on a slow iPad upload), the placeholder left the editor but
+autosave never stores empty text, so the draft stayed, reading "uploading…". A
+draft made only for a failed upload is now deleted; a draft with your own words
+keeps them, without the placeholder.
+
+**Clips from an iPad or iPhone get a poster.** Safari on iOS loads no frame of a
+video until it plays, so choosing a still timed out and the clip went up without
+one. The studio now starts a muted play to load the clip before choosing, and
+gives each step 8 seconds instead of 4. Untested on a device when released.
+
+**Migrations:** none. Contract and SDK unchanged.
+
+## 0.82.1 — The update dot on more is a dot again
+
+**The flag on the *more* tab drew as a brown blot** (Venkat, session 106). The
+dot that says an update notice is waiting shared its class name, `flag`, with
+the editorial queue's flag cards added in 0.78.0, so it took their padding and
+borders and swelled to about 30 pixels over the tab's icon. It shows only while
+an update notice is unacknowledged, which is why most blygs never saw it. The
+dot now has its own class, and an end-to-end test measures it.
+
+**Migrations:** none. Contract and SDK unchanged.
+
+## 0.82.0 — Clips: a chosen still, iPhone and iPad .mov, and no silent refusals
+
+**A clip shows a frame from inside it before it plays.** Phone clips often open
+on black or a blur, and a player that has not played shows its first frame. At
+upload the studio now looks a little way in (10%, 25% and half way), keeps the
+frame with the most going on, and sends it beside the clip as a small JPEG. The
+clip is stored as `media/{id}/{sha256}.p.mp4` and its poster at
+`….p.jpg`, so the address itself says a poster exists: every rendering (the
+page, the feed, previews, quotes, imports) names it with `poster=`, and the
+poster is served to exactly the readers its clip is, with its cache lifetime.
+Clips uploaded before this release play from their first frame, as before.
+`POST /media` takes an optional `poster` file (a JPEG of at most 256 KB, video
+only; REST multipart, not MCP).
+
+**iPhone and iPad clips in Most Compatible go up.** They are H.264 in a
+QuickTime `.mov`, which every browser plays served as MP4; the studio reads the
+video track's codec from the file and sends such a clip renamed `.mp4`. HEVC
+("High Efficiency") is still refused, now with the camera setting that avoids
+it.
+
+**Nothing you hand the studio vanishes.** A file it does not take (a PDF, an
+HEIC photo, an HEVC clip, a clip over the size limit, any clip while clips are
+off) used to be dropped from the picker, a paste or a drop with no word. Each
+now gets a message naming the file and why. A clip over the limit is refused
+before any of it is sent, instead of after the whole upload; an upload over the
+Worker's body limit no longer says "request body exceeds byte limit". A paste
+of text that happens to carry an unsupported file is still a text paste.
+
+**Uploads take up to 50 MB, and the clip setting stops at that.** A media upload
+(`POST {api}/media`) now has its own body limit, `MEDIA_BODY_LIMIT`, 50 MB by
+default; every other write keeps `API_BODY_LIMIT` (8 MB), so the security budget
+for JSON writes is unchanged. The clip size setting can go up to what one upload
+carries, 49 MB at the default (room for the poster), and no further: Settings
+refuses more, serves a larger stored value as the ceiling, and points bigger
+videos at a video service. The default stays 7 MB, inside R2's free storage; the
+new read-only `videoClipMbCeiling` on the settings resource reports the ceiling.
+The notes under both fields explain the defaults (100 clips of 7 MB is about
+700 MB of R2's free 10 GB, which a Cloudflare account's blygs share) and warn
+that going higher can run past it. A 50 MB upload is near a Worker's 128 MB of
+memory: a 48 MB clip went up in about 8 seconds on blyg.blygger.org and played
+back by byte range.
+
+**Pinning a version with clips says what it keeps forever.** A pin promises to
+serve its version for good, clips included (spec §8 rule 4), so they can never be
+deleted. The pin confirmation now says how many of this blyg's clips the version
+carries and how much they weigh, read with a one-byte range request each, and
+offers "don't pin" beside "pin with clips".
+
+**Clips in one-line places are stills.** In the item list, search, the picker,
+Reading excerpts and signals, a clip drew as a full player inside the row (in
+the item list, inside its button). It is now a still the size an image is
+there, and the row takes the click.
+
+**Smaller fixes.** A 416 (a range past the end of a file) is `no-store`, not
+cached for a year. A clip's fallback link text no longer becomes words of the
+post: a post reading "test" with a clip was titled "test video" in the archive,
+the feed and its social card; now "test" or "test [video]", as images show
+"[image]". "the file is not an MP4 video" (was "a MP4"). The attach button says
+image or video.
+
+Private contract 7.9.0 (`poster` on `uploadMedia`, `videoClipMbCeiling` on settings), SDK 0.35.0. Migrations: none.
+
+## 0.81.0 — Short video clips; more / less like this; pick several in the picker
+
+**The blockquote button is a speech bubble.** Its icon was a bar beside lines,
+which at phone size read as the list indent buttons next to it. Icon only; the
+button does what it did. Migrations: none.
+
+**More / less like this, not thumbs.** The thumbs on Reading entries read as a
+like sent to the author; they were always a private signal for your own reader,
+never on the wire. They are now trend arrows named "more like this" and "less
+like this", and pressing one says so in a toast ("· private, never sent"). The
+signals page, the More menu, Settings and the swipe label use the same words.
+The stored data, routes and interaction kinds (`thumb_up`, `thumb_down`) are
+unchanged. Migrations: none.
+
+**Pick several items at once in the `[[` / `![[` picker.** A click or tap on a
+row now checks it instead of inserting it; checks stay while you search again
+or switch tabs, and **insert N** (in a tray at the bottom, on phones too) puts
+them all in, in the order checked: links one per line, quotes one per line a
+blank line apart so each is its own directive, sources in a [TK] instruction a
+space apart on the line. Enter inserts the checked rows, or the highlighted
+row when none is checked, so picking one from the keyboard is unchanged; with
+a mouse or finger, one pick is now two taps. Migrations: none.
+
+**Short video clips** (ROADMAP row 190). Upload an MP4 or WebM clip the way
+you upload an image (the editor's image button, paste or drop); `![alt](clip.mp4)`
+plays inline as `<video controls preload="metadata" playsinline>`, with a plain
+link to the file inside for any reader that can't play it. The type is checked
+from the file's bytes, and media is now served with byte ranges (206, 416,
+`If-Range`), which Safari and iOS need to play video at all; a range goes
+through the same draft and private checks as a whole download. A clip attached
+but not placed in the text is appended as a player on its page and in the
+feed, and never becomes the social card image. Two new settings (General →
+video clips) set the limits: the largest clip, 7 MB by default, and the most
+clips, 100 by default (0 turns uploads off). The defaults keep a blyg inside
+R2's free tier; raise them if you pay for more, and raise the Worker's
+`API_BODY_LIMIT` (8 MB by default) for clips over 7 MB, since no upload can be
+larger. Receiving: a `<video>` in an imported post is now redrawn rather than
+unwrapped: an https (or relative) source from the element or its first
+`<source>`, an https poster, whole-number width and height, and always
+controls, metadata-only preload and inline playback; no autoplay, loop or
+muted survives. With no usable source it is unwrapped as before, leaving the
+fallback link. `<audio>` is still unwrapped. A reversed range (`bytes=12-3`) is ignored and the whole file sent, as
+RFC 9110 says. Also fixed: a media file whose
+extension holds a digit (`.mp4`) was refused by the media route. Private
+contract 7.8.0 (`videoClipMb`, `videoClipsMax` in settings), SDK 0.34.0.
+Migrations: none.
+
+**Not yet: iPhone `.mov`.** An iPhone records into QuickTime `.mov`, with the
+video in HEVC (the camera's default, "High Efficiency") or H.264 ("Most
+Compatible"). The studio refuses `.mov` for now: HEVC plays in Safari but only
+on some hardware in Chrome and Firefox, and the studio does not transcode. Until
+then, convert the clip first. On a Mac, an H.264 clip needs only a new
+container: `ffmpeg -i clip.mov -c copy clip.mp4`. An HEVC clip needs re-encoding
+(`ffmpeg -i clip.mov -c:v libx264 -c:a aac clip.mp4`, or QuickTime Player's
+Export). Uploading from iPhone Safari may already work if iOS converts the clip
+for the page; that is untested. Three options are open (ROADMAP row 201):
+accept H.264 `.mov` and store it as MP4, refusing HEVC with directions; accept
+HEVC as well, served as recorded, so that only some browsers play it; or
+convert in the uploader's browser before upload.
 
 ## 0.80.0 — Quote a passage from Reading; a blockquote button; reply links go to pages
 

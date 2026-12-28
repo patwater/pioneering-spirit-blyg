@@ -1,10 +1,10 @@
 # Auth deployment boundaries
 
-The provider is pinned to Better Auth and OAuth Provider 1.7.7. Public OAuth HTTP routes use the native database rate limiter explicitly, so enforcement does not depend on a Worker `NODE_ENV` binding. Migration 0021 creates the native `rateLimit` table. Counters share D1 across Worker instances; module-local memory would only share an isolate.
+The provider is pinned to Better Auth and OAuth Provider 1.7.28. Public OAuth HTTP routes use the native database rate limiter explicitly, so enforcement does not depend on a Worker `NODE_ENV` binding. Migration 0021 creates the native `rateLimit` table. Counters share D1 across Worker instances; module-local memory would only share an isolate.
 
 The provider's default budgets are registration 5, token 20, authorize 30, revoke 30, introspection 100 and userinfo 60 requests per 60 seconds. Owner password login enters a separate native HTTP budget of 5 per 60 seconds before password checking. The internal budget route is not exposed by the public router. Server-side `auth.api` calls bypass HTTP rate limiting; they require their own caller authorization and must not replace the public HTTP budget.
 
-Native session lifetime is 30 days, matching the fixed offline grant deadline. Local lifecycle tests require a refreshed access token to work one second before that deadline and reject the same grant at the deadline. A seven-day native session would make a nominal 30-day offline refresh issue an inactive access token.
+Native session lifetime is 30 days, and it does not bound an offline grant. On provider 1.7.28 a refresh token with `offline_access` outlives the session it was issued in: a refresh after the session ends succeeds and issues an access token with no session id. Provider 1.7.7 bound the refresh to the session (finding HL20), which is why the session used to match a fixed 30-day grant deadline. OAuth grants now have no fixed deadline and end after 90 days without a refresh. `auth-lifecycle-offline` refreshes chains past the native session and past a year, and refuses a refresh token 90 days after it was issued.
 
 The limiter uses `cf-connecting-ip`, not a client-supplied forwarding chain. IPv6 addresses share the native /64 budget. Requests without that header share a fallback budget. Deploy through ingress that overwrites this header; a direct origin exposed to arbitrary callers cannot establish that trust merely by naming a header. Independent test browsers supply distinct addresses while retaining one address for each logical flow.
 
@@ -44,7 +44,8 @@ positive integer strings. Invalid values, including zero, retain the default.
 | `AI_OWNER_RESERVED_CALLS` | `5` | Daily total AI calls reserved for owner/background work |
 | `AI_GRANT_DAILY_CALL_LIMIT` | `5` | AI calls per grant per UTC day |
 | `OAUTH_UNAPPROVED_CLIENT_TTL_SECONDS` | `86400` | Grace before reclaiming abandoned anonymous clients |
-| `API_BODY_LIMIT` | `8388608` | REST and authorization-management body bytes |
+| `API_BODY_LIMIT` | `8388608` | REST and authorization-management body bytes, except media uploads |
+| `MEDIA_BODY_LIMIT` | `52428800` | Body bytes of a media upload (`POST {api}/media`): a clip, its poster and the form. The clip setting stops at what this carries (49 MB at the default) |
 | `AI_DAILY_CALL_LIMIT` | `20` | Actual AI provider calls per UTC day, across purposes |
 | `OAUTH_CLIENT_LIMIT` | `100` | Anonymous clients plus live registration claims |
 

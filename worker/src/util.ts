@@ -150,7 +150,7 @@ export function cdata(s: string): string {
  */
 export function absolutizeHtml(html: string, base: string): string {
   const origin = new URL(base).origin;
-  return html.replace(/(src|href)="([^"]*)"/g, (m, attr, url) => {
+  return html.replace(/(src|href|poster)="([^"]*)"/g, (m, attr, url) => {
     if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url) || url.startsWith("//") || url.startsWith("#")) return m;
     if (url.startsWith("/")) return `${attr}="${origin}${url}"`;
     return `${attr}="${base}${url}"`;
@@ -211,6 +211,18 @@ export function placedIn(html: string, key: string): boolean {
  * never touched the text — another tool's POST /api/media — are appended, and
  * only when the text does not already show them.
  */
+/**
+ * An attachment shown below an item (row 190): a clip as a player with its link
+ * inside, as the markdown renderer draws one; anything else as an image. The
+ * key's extension decides, since it was written from the sniffed type.
+ * `url` and `alt` arrive escaped for where they go.
+ */
+export function attachmentHtml(url: string, alt: string, extra = ""): string {
+  return /\.(mp4|webm)$/i.test(url)
+    ? `<p><video src="${url}" controls preload="metadata" playsinline><a href="${url}">${alt || "video"}</a></video></p>`
+    : `<p><img src="${url}" alt="${alt}"${extra}></p>`;
+}
+
 export function unplacedMedia<T extends { r2_key: string; inline?: number }>(media: T[], html: string): T[] {
   return media.filter((m) => m.inline !== 1 && !placedIn(html, m.r2_key));
 }

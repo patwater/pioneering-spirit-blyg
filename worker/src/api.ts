@@ -1,4 +1,6 @@
 import { PRIVATE_SCOPE, getItemAs, hiddenOwnIds, privateItemHidden, seesPrivate, workingCopyHidden } from './private-access.ts';
+import { isJpeg, POSTER_MAX_BYTES, posterKey } from "./media-poster.ts";
+import { clipMbCeiling, mediaBodyLimit, MULTIPART_MARGIN } from "./clip-ceiling.ts";
 import { retainedMediaSql } from './media-retention.ts';
 import { httpsUrl, listSyndication, refuseSyndication, replaceSyndication, type SyndicationEntry } from './syndication.ts';
 import { assertCurrentRevision, assertItemRevision, ItemRevisionConflict } from './item-revision.ts';
@@ -38,6 +40,8 @@ import {
   getItem,
   getMedia,
   getSettings,
+  VIDEO_CLIP_MB,
+  VIDEO_CLIPS_MAX,
   getVersion,
   findDuplicateMedia,
   insertMedia,
@@ -62,8 +66,9 @@ import { blygItemUrl } from "./importer/util.ts";
 import { siteOrigin } from "./protocol.ts";
 import { learnRemotePage } from "./stub-page.ts";
 import { parseForkedFrom, parseStoredFork, parseStoredStub, parseStubOf } from "./stub.ts";
-import { unrequestedOutputDirectives } from './tk.ts';
+import { unrequestedOutputDirectives, type ImpyrtName } from './tk.ts';
 import { realign } from './tk-records.ts';
+import { recordImpyrtSources } from './impyrt-sources.ts';
 import { parseTangles, partBody, rewriteTangles, tangleLabel, type TangleSpan } from './tangle.ts';
 import { directiveOwnLine, linkInline } from './grammar.ts';
 import { CommentPublishError, withoutComments } from './comments.ts';
@@ -96,8 +101,24 @@ const MEDIA_TYPES: Record<string, string> = {
   "image/gif": "gif",
   "image/webp": "webp",
   "image/svg+xml": "svg",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
 };
 const MEDIA_MAX_BYTES = 5 * 1024 * 1024;
+/**
+ * Short clips (ROADMAP row 190). Size and count are settings (`video_clip_mb`,
+ * `video_clips_max`), defaulting to free-tier heuristics: 7 MB fits under the
+ * API's request body limit (`API_BODY_LIMIT`, 8 MB by default, a security budget
+ * this does not raise) with room for the multipart wrapping, and 100 clips keep
+ * a blyg to about 700 MB of R2's 10 GB. An operator who pays raises both, and
+ * the body limit with them. This client's policy, not the protocol's.
+ */
+/** A clip's type, read from its bytes: an ISO BMFF `ftyp` box (MP4), or EBML's magic (WebM). Null when they say neither. */
+export function sniffVideo(bytes: Uint8Array): "video/mp4" | "video/webm" | null {
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.subarray(4, 8)) === "ftyp") return "video/mp4";
+  if (bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return "video/webm";
+  return null;
+}
 
 
 type ItemBody = z.infer<typeof ItemEditSchema>;
@@ -127,8 +148,19 @@ const createItemOperation = async (context: OperationContext, input: OperationIn
     stub = parsed.stub;
     await learnStubPage(context, stub);
   }
-  const item = await createDraft(context.env.DB, body.contentMd ?? "", kind, stub);
-  return created(itemResource(item, await authoredKind(context.env.DB, item)), `${deploymentPaths(context.env.MOUNT).api}/items/${item.id}`);
+  const draft = await createDraft(context.env.DB, body.contentMd ?? "", kind, stub);
+  // A draft created naming impyrt sources records them as a save does (studio#211).
+  const impyrt = await recordImpyrtSources(context.env.DB, draft, draft.content_md, null, {
+    seesPrivate: seesPrivate(context.access),
+    ourOrigin: siteOrigin(await getSettings(context.env.DB), context.url, normalizeMount(context.env.MOUNT)),
+  });
+  // A private mark comes only with a recorded private source, so a draft that records nothing is left as created.
+  const recorded = impyrt.stored?.records ? impyrt.stored : null;
+  const item = recorded
+    ? (await context.env.DB.prepare("UPDATE items SET tk_provenance_json = ?, tk_records_json = ?, private_taint = ?, revision = revision + 1 WHERE id = ? RETURNING *")
+      .bind(recorded.provenance, recorded.records, impyrt.tainted ? 1 : 0, draft.id).first<ItemRow>())!
+    : draft;
+  return created(withUnresolved(itemResource(item, await authoredKind(context.env.DB, item)), impyrt.unresolved), `${deploymentPaths(context.env.MOUNT).api}/items/${item.id}`);
 };
 
 /**
@@ -205,16 +237,26 @@ const updateItemOperation = async (context: OperationContext, input: OperationIn
   const changesDraft = body.contentMd !== undefined || body.kind !== undefined || "stubOf" in body;
   const assignments: string[] = [], values: (string | number | null)[] = [];
   if (body.contentMd !== undefined) { assignments.push("content_md = ?"); values.push(body.contentMd); }
-  const stored = body.contentMd === undefined ? null : realign(item, body.contentMd);
+  const sees = seesPrivate(context.access);
+  // An impyrt scope's named sources are recorded here, by the server alone (studio#211).
+  // A caller who cannot see a private-derived copy keeps nothing it recorded.
+  const impyrt = body.contentMd === undefined ? null : await recordImpyrtSources(context.env.DB, item, body.contentMd, realign(item, body.contentMd), {
+    seesPrivate: sees,
+    ourOrigin: siteOrigin(await getSettings(context.env.DB), context.url, normalizeMount(context.env.MOUNT)),
+    held: sees || item.private_taint !== 1,
+  });
+  const stored = impyrt?.stored ?? null;
   // A caller who could not see a hidden working copy wrote this text from the public version, so
   // the copy it replaces takes its mark and provenance with it (Venkat, session 86).
-  if (body.contentMd !== undefined && !seesPrivate(context.access)) {
+  if (body.contentMd !== undefined && !sees) {
     assignments.push(...(["tk_provenance_json", "tk_records_json"] as const).map((column) => `${column} = CASE WHEN private_taint = 1 THEN NULL ELSE ${stored ? "?" : column} END`), "private_taint = 0");
     if (stored) values.push(stored.provenance, stored.records);
   } else if (stored) {
     assignments.push("tk_provenance_json = ?", "tk_records_json = ?");
     values.push(stored.provenance, stored.records);
   }
+  // A private source marks the copy, as generation from one does (migration 0065).
+  if (impyrt?.tainted) assignments.push("private_taint = 1");
   if (body.kind !== undefined) { assignments.push("kind = ?"); values.push(body.kind); }
   if ("stubOf" in body) { assignments.push("stub_of = ?"); values.push(stubJson); }
   if (body.responses !== undefined) { assignments.push("responses_override = ?"); values.push(body.responses === "default" ? null : Number(body.responses === "show")); }
@@ -228,9 +270,14 @@ const updateItemOperation = async (context: OperationContext, input: OperationIn
   const fresh = await context.env.DB.prepare(`UPDATE items SET ${assignments.join(", ")} WHERE id = ? AND revision = ? RETURNING *`)
     .bind(...values, item.id, item.revision).first<ItemRow>();
   if (!fresh) throw new ItemRevisionConflict(item.id, item.revision);
-  const shown = seesPrivate(context.access) ? fresh : (await getItemAs(context.env.DB, item.id, context.access))!;
-  return success(itemResource(shown, await authoredKind(context.env.DB, shown)));
+  const shown = sees ? fresh : (await getItemAs(context.env.DB, item.id, context.access))!;
+  return success(withUnresolved(itemResource(shown, await authoredKind(context.env.DB, shown)), impyrt?.unresolved));
 };
+
+/** A saved item, naming the impyrt sources that did not resolve, when there are any (studio#211 law 5). */
+function withUnresolved<T extends object>(resource: T, unresolved: ImpyrtName[] | undefined): T & { unresolvedSources?: string[] } {
+  return unresolved?.length ? { ...resource, unresolvedSources: unresolved.map((n) => ("id" in n ? n.id : n.url)) } : resource;
+}
 
 /**
  * Queue (and immediately attempt) the mentions a version owes, then get out
@@ -856,8 +903,23 @@ const uploadMediaOperation = async (context: OperationContext, input: OperationI
   const file = media?.file;
   if (!file) return failure('invalid-input', { error: "file field required (multipart)" });
   const ext = MEDIA_TYPES[file.mime];
-  if (!ext) return failure('unsupported-media', { error: `unsupported type ${file.mime || "(none)"}; allowed: png/jpg/gif/webp/svg` });
-  if (file.bytes.byteLength > MEDIA_MAX_BYTES) return failure('too-large', { error: "file exceeds 5 MB" });
+  if (!ext) return failure('unsupported-media', { error: `unsupported type ${file.mime || "(none)"}; allowed: png/jpg/gif/webp/svg/mp4/webm` });
+  const video = file.mime.startsWith("video/");
+  // A clip's poster frame (session 106): a small JPEG stored beside it, never alone.
+  const poster = media?.poster;
+  if (poster && !video) return failure('invalid-input', { error: "a poster goes with a video clip only" });
+  if (poster && (poster.mime !== "image/jpeg" || !isJpeg(poster.bytes))) return failure('unsupported-media', { error: "the poster must be a JPEG" });
+  if (poster && poster.bytes.byteLength > POSTER_MAX_BYTES) return failure('too-large', { error: `the poster is over ${POSTER_MAX_BYTES / 1024} KB` });
+  let videoMax = 0;
+  if (video) {
+    // Served as its declared type with nosniff, so the declared type must be what the bytes are.
+    if (sniffVideo(new Uint8Array(file.bytes.slice(0, 16))) !== file.mime) return failure('unsupported-media', { error: `the file is not ${ext === "mp4" ? "an MP4" : "a WebM"} video` });
+    // The setting, unless the body limit is lower: then the body limit is what an upload can carry.
+    const settings = await getSettings(context.env.DB);
+    const cap = Math.min(settings.video_clip_mb * 1024 * 1024, mediaBodyLimit(context.env.MEDIA_BODY_LIMIT) - MULTIPART_MARGIN);
+    if (file.bytes.byteLength + (poster?.bytes.byteLength ?? 0) > cap) return failure('too-large', { error: `a clip may be at most ${(cap / 1024 / 1024).toFixed(1).replace(/\.0$/, "")} MB` });
+    videoMax = settings.video_clips_max;
+  } else if (file.bytes.byteLength > MEDIA_MAX_BYTES) return failure('too-large', { error: "file exceeds 5 MB" });
   const itemId = media?.itemId;
   // A private item is an unknown one to an access without owner:private (studio#178 R10).
   const item = itemId && !(await privateItemHidden(context.env.DB, context.access, itemId)) ? await getItem(context.env.DB, itemId) : null;
@@ -876,8 +938,16 @@ const uploadMediaOperation = async (context: OperationContext, input: OperationI
   const sha256 = hex(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)));
   const existing = itemId ? await findDuplicateMedia(context.env.DB, itemId as string, sha256, file.mime, inline) : null;
   if (existing) return success({ id: existing.id, url: mediaUrl(existing.r2_key, deploymentUrls(context.url, context.env).publicBase), mime: existing.mime, duplicate: true, ...(item ? { revision: item.revision } : {}) });
+  if (video) {
+    const clips = await context.env.DB.prepare("SELECT COUNT(*) AS n FROM media WHERE mime LIKE 'video/%'").first<{ n: number }>();
+    if ((clips?.n ?? 0) >= videoMax) return failure('too-large', { error: videoMax === 0 ? "video clips are turned off in Settings" : `this blyg holds at most ${videoMax} clips; remove one, or raise the limit in Settings` });
+  }
   const id = newMediaId();
-  const r2Key = `media/${id}/${sha256}.${ext}`;
+  const r2Key = `media/${id}/${sha256}${poster ? ".p" : ""}.${ext}`;
+  // The poster first: a clip whose key says it has one is never stored without it.
+  const stillKey = poster ? posterKey(r2Key) : null;
+  if (stillKey && poster) await context.env.MEDIA.put(stillKey, poster.bytes, { httpMetadata: { contentType: "image/jpeg" } });
+  const removeStored = () => Promise.all([context.env.MEDIA.delete(r2Key), stillKey ? context.env.MEDIA.delete(stillKey) : null]);
   await context.env.MEDIA.put(r2Key, bytes, { httpMetadata: { contentType: file.mime } });
   const alt = media?.alt;
   let row;
@@ -887,11 +957,11 @@ const uploadMediaOperation = async (context: OperationContext, input: OperationI
       alt: typeof alt === "string" ? alt : null, inline,
     }, context.access !== null && !context.access.scope.includes('owner:publish'), sha256, item?.revision);
   } catch (error) {
-    await context.env.MEDIA.delete(r2Key);
+    await removeStored();
     throw error;
   }
   if (!row) {
-    await context.env.MEDIA.delete(r2Key);
+    await removeStored();
     return failure('forbidden', { error: 'owner:publish required to attach media to a published item' }, ['owner:draft', 'owner:publish']);
   }
   return created({ id: row.id, url: mediaUrl(row.r2_key, deploymentUrls(context.url, context.env).publicBase), mime: row.mime, ...(item ? { revision: item.revision + 1 } : {}) }, `${deploymentPaths(context.env.MOUNT).publicBase}/${row.r2_key}`);
@@ -930,7 +1000,10 @@ const deleteMediaOperation = async (context: OperationContext, input: OperationI
     return failure('conflict', { error: 'media changed; reload and try again' });
   }
   const outcome = committed[0].meta.changes ? 'deleted' : 'detached';
-  if (outcome === 'deleted') await context.env.MEDIA.delete(row.r2_key);
+  if (outcome === 'deleted') {
+    const still = posterKey(row.r2_key);
+    await Promise.all([context.env.MEDIA.delete(row.r2_key), still ? context.env.MEDIA.delete(still) : null]);
+  }
   return success({ ok: true, outcome, ...(item ? { revision: item.revision + 1 } : {}) });
 };
 
@@ -989,6 +1062,14 @@ const updateSettingsOperation = async (context: OperationContext, input: Operati
     if (typeof body[key] === "string") patch[key] = body[key] as string;
   }
   if (typeof body.quote_refresh_limit === "number") patch.quote_refresh_limit = String(body.quote_refresh_limit);
+  for (const [key, bounds] of [["video_clip_mb", VIDEO_CLIP_MB], ["video_clips_max", VIDEO_CLIPS_MAX]] as const) {
+    const value = body[key];
+    if (value === undefined) continue;
+    // A clip must fit in one upload request, so its setting stops at what the body limit carries.
+    const max = key === "video_clip_mb" ? clipMbCeiling(context.env.MEDIA_BODY_LIMIT) : bounds.max;
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < bounds.min || value > max) return failure('invalid-input', { error: `${key === "video_clip_mb" ? "videoClipMb" : "videoClipsMax"} must be a whole number from ${bounds.min} to ${max}` });
+    patch[key] = String(value);
+  }
   for (const key of ["accept_mentions", "update_check", "show_responses_default", "highlight_generated_default", "auto_change_notes", "change_category_in_note", "update_notice_ack", "links_collections", "links_opml", "links_blogroll", "social_avatar", "links_blygger_org", "links_blygger_com", "hopper_feeds", "bg_model_imported", "bg_flag_disagreement", "agentic_hidden"] as const) {
     if (typeof body[key] === "boolean") patch[key] = body[key] ? "on" : "off";
   }
@@ -1122,7 +1203,7 @@ const updateSettingsOperation = async (context: OperationContext, input: Operati
   const saved = await getSettings(context.env.DB);
   // Turning the built-in digest on writes an edition now, not at the next quarter hour.
   if (patch.agentic_driver === "resident") context.defer(writeResidentDigest(context.env.DB, Date.now(), siteOrigin(saved, context.url, normalizeMount(context.env.MOUNT))));
-  return success(settingsResource(saved));
+  return success(settingsResource(saved, context.env.MEDIA_BODY_LIMIT));
 };
 
 const contactInput = (body: { handle?: string; url?: string }) => {

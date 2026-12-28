@@ -81,6 +81,7 @@ export type Item = {
     provenance: Array<GenerationProvenance | null>;
     responses: 'default' | 'show' | 'hide';
     highlight: 'default' | 'show' | 'hide';
+    unresolvedSources?: Array<string>;
 };
 
 export type VersionReference = {
@@ -219,6 +220,18 @@ export type Settings = {
      * Threads one run may republish (default 25).
      */
     quoteRefreshLimit: 10 | 25 | 50 | 100 | 250;
+    /**
+     * The largest video clip an upload takes, in MB (default 7; ROADMAP row 190), at most videoClipMbCeiling.
+     */
+    videoClipMb: number;
+    /**
+     * Read-only: the largest videoClipMb this node accepts. A clip goes up in one request, which the Worker's MEDIA_BODY_LIMIT (50 MB by default) bounds, with room for its poster: 49 MB at the default. Larger videos belong on a video service.
+     */
+    videoClipMbCeiling?: number;
+    /**
+     * How many video clips this blyg holds (default 100); 0 turns clip uploads off.
+     */
+    videoClipsMax: number;
     /**
      * The owner's name for the Agentic feed tab ("Daily digest", "My briefing"), at most 40 characters; also the heading of each edition's thread. Empty restores "Agentic feed".
      */
@@ -2163,6 +2176,7 @@ export type GetItemResponses = {
         provenance: Array<GenerationProvenance | null>;
         responses: 'default' | 'show' | 'hide';
         highlight: 'default' | 'show' | 'hide';
+        unresolvedSources?: Array<string>;
         pins: Array<{
             version: number;
             kind: 'fragment' | 'thread';
@@ -3137,6 +3151,10 @@ export type UploadMediaData = {
         expectedRevision?: number;
         alt?: string;
         inline?: 'true' | 'false';
+        /**
+         * A clip's poster frame, a JPEG of at most 256 KB, stored beside the clip and shown before it plays. Video only.
+         */
+        poster?: Blob | File;
     };
     path?: never;
     query?: never;
@@ -3448,6 +3466,14 @@ export type UpdateSettingsData = {
          * Threads one run may republish (default 25).
          */
         quoteRefreshLimit?: 10 | 25 | 50 | 100 | 250;
+        /**
+         * The largest video clip an upload takes, in MB (default 7; ROADMAP row 190), at most videoClipMbCeiling.
+         */
+        videoClipMb?: number;
+        /**
+         * How many video clips this blyg holds (default 100); 0 turns clip uploads off.
+         */
+        videoClipsMax?: number;
         /**
          * The owner's name for the Agentic feed tab ("Daily digest", "My briefing"), at most 40 characters; also the heading of each edition's thread. Empty restores "Agentic feed".
          */

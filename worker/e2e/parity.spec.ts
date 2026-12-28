@@ -221,7 +221,9 @@ test('palette pages all candidates and applies bracket grammar in each composer'
   await expect(page.getByRole('listbox', { name: 'items' }).getByRole('option')).toHaveCount(20);
   await page.getByRole('button', { name: 'load more', exact: true }).click();
   await expect(page.getByRole('listbox', { name: 'items' }).getByRole('option')).toHaveCount(23);
+  // A click checks the row (session 102); insert puts it in.
   await page.getByRole('listbox', { name: 'items' }).getByRole('option').last().click();
+  await page.getByRole('button', { name: 'insert 1', exact: true }).click();
   await expect(page.locator('#composer-text')).toHaveValue(/^\[\[[0-9a-z]{26} \| “[^\]]+”\]\]$/); // the long form (#70)
   await page.locator('#composer-text').fill(`![[${token}`);
   await expect(page.getByRole('listbox')).toHaveCount(0);
@@ -231,6 +233,7 @@ test('palette pages all candidates and applies bracket grammar in each composer'
   await page.locator('#md-input').fill(`![[${token}`);
   await expect(page.getByRole('listbox', { name: 'items' }).getByRole('option')).toHaveCount(20);
   await page.getByRole('listbox', { name: 'items' }).getByRole('option').first().click();
+  await page.getByRole('button', { name: 'insert 1', exact: true }).click();
   await expect(page.locator('#md-input')).toHaveValue(/^!\[\[[0-9a-z]{26} \| “[^\]]+”\]\]$/);
   await expect(page.locator('#palette-search')).toHaveCount(0);
 });
@@ -248,12 +251,17 @@ test('editor kind, discard, pinned history and TK controls retain their contract
   await expect(page.getByRole('dialog', { name: 'actions' }).getByRole('button', { name: 'discard draft', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'actions' })).toHaveCount(0);
-  await expect(page.locator('[data-action=switch-kind]')).toBeVisible();
+  const kind = page.getByRole('group', { name: 'kind' });
+  await expect(kind.getByRole('button', { name: 'fragment', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#md-input').fill('No transclusions');
-  await page.locator('[data-action=switch-kind]').click();
-  await expect(page.locator('[data-action=switch-kind]')).toContainText('make this a fragment');
+  await kind.getByRole('button', { name: 'thread', exact: true }).click();
+  await expect(kind.getByRole('button', { name: 'thread', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.ed-head')).toContainText('thread');
+  // Pressing the kind it already is changes nothing.
+  await kind.getByRole('button', { name: 'thread', exact: true }).click();
+  await expect(kind.getByRole('button', { name: 'thread', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#publish-btn').click();
-  await expect(page.locator('[data-action=switch-kind]')).toHaveCount(0);
+  await expect(kind).toHaveCount(0);
   await page.getByRole('button', { name: 'more actions' }).click();
   await expect(page.getByRole('dialog', { name: 'actions' }).getByRole('button', { name: 'withdraw', exact: true })).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'actions' }).getByRole('button', { name: 'discard draft', exact: true })).toHaveCount(0);
@@ -372,6 +380,10 @@ test('update notice acknowledgement survives reload and the upgrade banner obeys
   await login(page);
   await page.evaluate(async () => { await fetch('/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ updateCheck: true, updateNoticeAck: false }) }); });
   await page.reload();
+  // The flag on the more tab is a dot, not the editorial queue's flag card (0.78.0 shared the
+  // class name, and its padding and borders swelled the dot into a blot; session 106).
+  const dot = await page.locator('.tab .tab-flag').boundingBox();
+  expect(dot && dot.width <= 10 && dot.height <= 10).toBe(true);
   // Behind: a compact badge in the top bar leads to the notices on more.
   await page.locator('#update-badge').click();
   await expect(page).toHaveURL(/\/studio\/more$/);
