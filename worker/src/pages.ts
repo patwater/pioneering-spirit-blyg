@@ -24,7 +24,7 @@ import { loadFeedData, sourceKey, type FeedCardData, type FeedProvenance, type F
 import { WEBMENTION_PATH } from "./types.ts";
 import { meaningful, ownChangelog, ownSubject, storedSummary, type ChangelogEntry } from "./changelog-summary.ts";
 import { httpsUrl, listSyndication, type SyndicationEntry } from "./syndication.ts";
-import { escapeHtml, escapeHref, formatDateIn, unplacedMedia, visibleMedia } from "./util.ts";
+import { attachmentHtml, escapeHtml, escapeHref, formatDateIn, unplacedMedia, visibleMedia } from "./util.ts";
 import { graphemePrefix } from "./text.ts";
 import { EMBED_CSS, EMBED_SCRIPT } from "./embeds.ts";
 import { DATA_CARD_CSS } from "./data-cards.ts";
@@ -224,6 +224,7 @@ body {
 article.fragment, article.thread { border-top: 1px solid var(--rule); padding: 2rem 0 1.75rem; }
 article.fragment:first-of-type, article.thread:first-of-type { border-top: none; padding-top: 0; }
 article.fragment img, article.thread img { max-width: 100%; border-radius: 2px; }
+article.fragment video, article.thread video { max-width: 100%; height: auto; border-radius: 2px; }
 /* height: auto keeps a scaled image in proportion; an author's lone height (§16.10) is left to stand. */
 article.fragment img:not([height]), article.fragment img[width], article.thread img:not([height]), article.thread img[width] { height: auto; }
 article.fragment > :first-child, article.thread > :first-child { margin-top: 0; }
@@ -523,6 +524,7 @@ export function generatedHighlightCss(on: boolean): string {
  * it), which is why the page builders now take the site origin.
  */
 export interface PageMeta {
+  versionNavigation?: boolean;
   hasBlogroll?: boolean;
   canonical?: string;
   description?: string;
@@ -934,7 +936,14 @@ export const VERSION_NAV_SCRIPT = `
 })();
 `;
 
-export function layout(title: string, body: string, mount: string, meta: PageMeta = {}): string {
+interface PublicPageFrame {
+  html: string;
+  favicon?: string;
+}
+
+export function layout(title: string, frame: string | PublicPageFrame, mount: string, meta: PageMeta = {}): string {
+  const body = typeof frame === "string" ? frame : frame.html;
+  const favicon = typeof frame === "string" ? undefined : frame.favicon;
   // RSS autodiscovery: absolute URL + title. A relative href without a title
   // is valid HTML but several readers ignore it — pasting `<origin>/blyg/`
   // then fails with "invalid link" while `<origin>/blyg/feed.xml` works.
@@ -949,12 +958,12 @@ export function layout(title: string, body: string, mount: string, meta: PageMet
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
-${metaTags({ ...meta, ogTitle: meta.ogTitle ?? title })}<link rel="stylesheet" href="${mount}/style.css">
+${favicon ? `<link rel="icon" href="${escapeHtml(favicon)}">\n` : ""}${metaTags({ ...meta, ogTitle: meta.ogTitle ?? title })}<link rel="stylesheet" href="${mount}/style.css">
 <link rel="alternate" type="application/rss+xml"${feedTitle} href="${escapeHtml(feedHref)}">
 ${meta.webmention ? `<link rel="webmention" href="${meta.webmention}">\n` : ""}${meta.alternateJson ? `<link rel="alternate" type="application/json" href="${meta.alternateJson}">\n` : ""}${meta.canonical ? `<link rel="canonical" href="${meta.canonical}">\n` : ""}${meta.blygManifest ? `<link rel="blyg" href="${escapeHtml(meta.blygManifest)}">\n` : ""}${meta.hasBlogroll ? `<link rel="blogroll" href="${mount}/blogroll.opml">\n` : ""}</head>
 <body>
 ${body}
-${body.includes("blyg-tk-gen") || body.includes("version-line") ? `<script>${GEN_INFO_SCRIPT}</script>\n` : ""}${body.includes("<article") ? `<script>${EMBED_SCRIPT}</script>\n` : ""}</body>
+${meta.versionNavigation ? `<script>${VERSION_NAV_SCRIPT}</script>\n` : ""}${body.includes("blyg-tk-gen") || body.includes("version-line") ? `<script>${GEN_INFO_SCRIPT}</script>\n` : ""}${body.includes("<article") ? `<script>${EMBED_SCRIPT}</script>\n` : ""}</body>
 </html>
 `;
 }
@@ -1035,7 +1044,7 @@ async function masthead(db: D1Database, settings: Settings, mount: string, loade
   const bits: string[] = [];
   // Use the complete stored key, including any digest and extension.
   // An id alone is not a media URL. Item images use the same lookup.
-  const avatar = loadedAvatar !== undefined ? loadedAvatar : settings.avatar_media_id ? await getMedia(db, settings.avatar_media_id) : null;
+  const avatar = loadedAvatar !== undefined ? loadedAvatar : await publicAvatar(db, settings);
   if (avatar) {
     bits.push(`<img class="avatar" src="${mount}/${avatar.r2_key}" alt="" width="48" height="48">`);
   }
@@ -1121,7 +1130,7 @@ function permalinkLink(id: string, isThread: boolean, mount: string): string {
 
 function mediaHtml(media: MediaRow[], mount: string, contentHtml: string): string {
   return unplacedMedia(media, contentHtml)
-    .map((m) => `<p><img src="${mount}/${m.r2_key}" alt="${escapeHtml(m.alt ?? "")}" loading="lazy"></p>`)
+    .map((m) => attachmentHtml(`${mount}/${m.r2_key}`, escapeHtml(m.alt ?? ""), ' loading="lazy"'))
     .join("\n");
 }
 
@@ -1747,7 +1756,7 @@ ${itemMeta(item, null, await pinnedVersions(db, item.id), mount, isThread, tz)}
  * pages (home, archive) always use the avatar: there it is the subject.
  */
 async function socialImage(db: D1Database, settings: Settings, media: MediaRow[], origin: string, post = true): Promise<Pick<PageMeta, "image" | "imageIsAvatar">> {
-  const first = media[0];
+  const first = media.find((m) => m.mime.startsWith("image/")); // a clip is never a card image (row 190)
   if (first) return { image: origin + first.r2_key };
   if (post && !settings.social_avatar) return {};
   const avatar = settings.avatar_media_id ? await getMedia(db, settings.avatar_media_id) : null;
@@ -1980,19 +1989,25 @@ export async function linksSection(db: D1Database, settings: Settings, mount: st
   return body.trim() ? `<nav class="blyg-links" id="blyg-links" aria-label="links">\n${body.trim()}\n</nav>` : "";
 }
 
+async function publicAvatar(db: D1Database, settings: Settings): Promise<MediaRow | null> {
+  return settings.avatar_media_id ? await getMedia(db, settings.avatar_media_id) : null;
+}
+
 /**
  * Every public page's frame: header and masthead, then the page's own
  * content beside or above the links section. One function, so a page cannot
  * forget the section or place it differently from the others.
  */
-export async function blygPage(db: D1Database, settings: Settings, mount: string, inner: string, avatar?: MediaRow | null, preload?: LinksPreload): Promise<string> {
+export async function blygPage(db: D1Database, settings: Settings, mount: string, inner: string, loadedAvatar?: MediaRow | null, preload?: LinksPreload): Promise<PublicPageFrame> {
+  const avatar = loadedAvatar !== undefined ? loadedAvatar : await publicAvatar(db, settings);
+  const favicon = avatar?.mime.startsWith("image/") ? `${mount}/${avatar.r2_key}` : undefined;
   const links = await linksSection(db, settings, mount, preload);
   const side = !!links && settings.links_position !== "bottom";
   const top = await pageTop(db, settings, mount, avatar, side);
   // A side menu comes first, so on a narrow screen it opens right under the
   // masthead; on a wide one the grid places it beside the content.
   if (side) {
-    return `<div class="blyg has-side side-${settings.links_position}">
+    return { favicon, html: `<div class="blyg has-side side-${settings.links_position}">
 ${top}
 <div class="blyg-body">
 ${links}
@@ -2001,9 +2016,9 @@ ${inner}
 </div>
 </div>
 </div>
-<script>${LINKS_SCRIPT}</script>`;
+<script>${LINKS_SCRIPT}</script>` };
   }
-  return `<div class="blyg">
+  return { favicon, html: `<div class="blyg">
 ${top}
 <div class="blyg-body">
 <div class="blyg-main">
@@ -2011,7 +2026,7 @@ ${inner}
 </div>
 ${links}
 </div>
-</div>`;
+</div>` };
 }
 
 /** Folds a side menu behind its Menu button; CSS shows the button on narrow screens only. */
@@ -2029,11 +2044,10 @@ export async function feedPage(db: D1Database, settings: Settings, items: FeedIt
     if (item.kind === "fragment") blocks.push(await fragmentBlock(db, item, mount, settings.timezone, true, data.cards.get(item.id)));
     else if (item.kind === "thread") blocks.push(await threadCard(db, item, mount, settings.timezone, data.cards.get(item.id), data.provenance));
   }
-  const body = `${await blygPage(db, settings, mount, `${blocks.join("\n") || '<p class="withdrawn">Nothing published yet.</p>'}
+  const body = await blygPage(db, settings, mount, `${blocks.join("\n") || '<p class="withdrawn">Nothing published yet.</p>'}
 ${hasMore ? `<footer class="older"><a href="${mount}/archive/">older items →</a></footer>` : ""}
 ${settings.links_collections ? "" : collectionsSection(collections, mount)}
-${blogrollSection(blogrollSubs, mount)}`, data.avatar, { hoppers: collections, blogroll: blogrollSubs })}
-<script>${VERSION_NAV_SCRIPT}</script>`;
+${blogrollSection(blogrollSubs, mount)}`, data.avatar, { hoppers: collections, blogroll: blogrollSubs });
   // §2.2: publishers SHOULD emit rel="blogroll" on the HTML feed page when the blogroll is non-empty.
   const hasBlogroll = blogrollSubs.length > 0;
   // The bio is the blyg's own description of itself; with none set, the most
@@ -2044,6 +2058,7 @@ ${blogrollSection(blogrollSubs, mount)}`, data.avatar, { hoppers: collections, b
     settings.author_bio ||
     (newest ? excerptFromHtml(data.cards.get(newest.id)?.latest?.content_html ?? "", 200) : "");
   return layout(settings.site_title, body, mount, {
+    versionNavigation: true,
     hasBlogroll,
     description,
     url: at.url,
@@ -2109,11 +2124,11 @@ export async function permalinkPage(db: D1Database, settings: Settings, item: It
   const latest = await publishedVersion(db, item);
   const media = await listVersionMedia(db, item.id, item.version);
   const head = itemHead(latest?.content_html ?? "", settings);
-  const body = `${await blygPage(db, settings, mount, `${asHEntry(await fragmentBlock(db, item, mount, settings.timezone, false, undefined, await changelogSection(db, settings, item, false, mount)), settings, origin, url, item.created, await listSyndication(db, item.id), latest?.author_json)}
+  const body = await blygPage(db, settings, mount, `${asHEntry(await fragmentBlock(db, item, mount, settings.timezone, false, undefined, await changelogSection(db, settings, item, false, mount)), settings, origin, url, item.created, await listSyndication(db, item.id), latest?.author_json)}
 ${await localMentionsSection(db, item, settings, mount, origin)}
-${await responsesSection(db, item, settings, mount)}`)}
-<script>${VERSION_NAV_SCRIPT}</script>`;
+${await responsesSection(db, item, settings, mount)}`);
   return layout(head.title, body, mount, {
+    versionNavigation: true,
     description: head.description,
     socialDescription: head.socialDescription,
     ogTitle: head.ogTitle,
@@ -2146,12 +2161,12 @@ export async function threadPage(db: D1Database, settings: Settings, item: ItemR
   const latest = await publishedVersion(db, item);
   const media = await listVersionMedia(db, item.id, item.version);
   const head = itemHead(latest?.content_html ?? "", settings, respondsToLabel(latest));
-  const body = `${await blygPage(db, settings, mount, `${asHEntry(await threadBlock(db, item, mount, settings.timezone, await changelogSection(db, settings, item, true, mount)), settings, origin, url, item.created, await listSyndication(db, item.id), latest?.author_json)}
+  const body = await blygPage(db, settings, mount, `${asHEntry(await threadBlock(db, item, mount, settings.timezone, await changelogSection(db, settings, item, true, mount)), settings, origin, url, item.created, await listSyndication(db, item.id), latest?.author_json)}
 ${await localMentionsSection(db, item, settings, mount, origin)}
-${await responsesSection(db, item, settings, mount)}`)}
-<script>${VERSION_NAV_SCRIPT}</script>`;
+${await responsesSection(db, item, settings, mount)}`);
   // The front page is the blyg's home, so its tab reads as the blyg.
   return layout(front ? settings.site_title : head.title, body, mount, {
+    versionNavigation: true,
     description: head.description,
     socialDescription: head.socialDescription,
     ogTitle: head.ogTitle,

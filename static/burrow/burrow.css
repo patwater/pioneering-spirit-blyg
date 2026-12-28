@@ -381,7 +381,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .swipewrap .acts{position:absolute;top:0;bottom:0;right:0;display:flex;background:var(--pacc)}
 .swipewrap .acts button{width:56px;min-height:44px;border:0;background:none;color:#fff;font:1.15rem/1 var(--ui);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem}
 .swipewrap .acts button+button{border-left:1px solid rgba(255,255,255,.25)}
-.swipewrap .acts small{font:600 .62rem var(--ui)}
+.swipewrap .acts small{font:600 .62rem/1.15 var(--ui);text-align:center;padding:0 2px}
 .card{padding:.8rem 1rem;position:relative;background:var(--pbg);touch-action:pan-y;transition:transform .2s;cursor:pointer;user-select:none;-webkit-user-select:none}
 .card.dragging{transition:none}
 .card .who{font:.78rem var(--ui);color:var(--pmuted);display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
@@ -552,6 +552,7 @@ a[data-wr-id] { text-decoration-style: dashed; }
 .wr-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--c-line); width: 100%;
   background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; font: inherit; text-align: left; }
 .wr-row .wr-l { flex: 1; min-width: 0; }
+.wr-row[hidden] { display: none; }
 .wr-row small, .wr-card small { display: block; color: var(--c-muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .wr-row small.bad, .wr-card small.bad { color: var(--c-over); }
 .wr-card { border: 1px solid var(--c-line); border-radius: 10px; padding: 2px 10px; margin: 8px 0; }
@@ -735,6 +736,21 @@ a[data-wr-id] { text-decoration-style: dashed; }
   .sr-runs summary { display: list-item; padding: .4rem 0; }
 }
 .wr-link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* --- web reading --- Signals' tabs and a post's responses choice (a row of
+   buttons, one chosen), Catch up's cards, indented by depth. */
+.wr-seg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.wr-seg > small { color: var(--c-muted); margin-right: 2px; }
+.wr-btn.on { border-color: var(--c-accent); box-shadow: inset 0 0 0 1px var(--c-accent); }
+.wr-h.wr-sub { text-transform: none; letter-spacing: 0; }
+.cu-list { list-style: none; margin: 8px 0; padding: 0; }
+.cu-card { padding: 6px 10px; }
+.cu-d1 { margin-left: 10px; } .cu-d2 { margin-left: 20px; } .cu-d3 { margin-left: 30px; } .cu-d4 { margin-left: 40px; }
+.cu-card.start { border-color: var(--c-accent); }
+.cu-card.side { border-style: dashed; }
+.cu-meta { margin: 4px 0; }
+.cu-body { font-size: .95rem; }
+.cu-summary p { margin: 6px 0; }
 /* --- web-writing --- The writing sheet (www/writing.js): a bottom sheet on
    a phone, a panel over the window on a desk; the @ list; the publish
    sheet's note and change kind. Only the theme's colour tokens. */
@@ -752,6 +768,9 @@ html[data-layout="desk"] .w-grab{display:none}
 .w-muted,.w-sheet small{color:var(--c-muted)}
 .w-sheet small{font-size:.78rem}
 .w-err{color:var(--c-over,#b3261e);margin:.2rem 0}
+.w-opt .w-ico{display:inline-block;min-width:1.6em}
+.w-ask{border:1px solid var(--c-line);border-radius:8px;padding:.5rem .7rem;margin:.4rem 0}
+.w-ask p{margin:0 0 .3rem}
 .w-flex{flex:1}
 .w-row{display:flex;gap:.5rem;align-items:center;margin-top:.5rem;flex-wrap:wrap}
 .w-sheet button{border:1px solid var(--c-line);background:var(--c-bg);color:var(--c-ink);border-radius:8px;padding:.35rem .8rem;font:.88rem Inter,system-ui,sans-serif;cursor:pointer;min-height:34px}
@@ -822,6 +841,39 @@ html[data-layout="phone"] .w-sheet .w-acts button{min-height:38px}
 .w-priv{border:0;background:none;padding:0 4px;font:inherit;color:var(--c-accent);cursor:pointer}
 .w-priv:hover{text-decoration:underline}
 .row2 .w-priv{min-height:44px;padding:0 10px}
+/* --- web settings --- the studio's sections, its cards, the main menu's threads and the dictionary */
+.w-sec{margin-top:.9rem}
+.w-sec>h5{font:700 .72rem Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--c-muted);margin:0 0 .2rem}
+.w-radios{border:0;margin:0;padding:0}
+.w-check small{display:block;color:var(--c-muted);font-size:.78rem}
+.w-threads,.w-dict{margin:.3rem 0;padding-left:1.2rem}
+.w-threads li,.w-dict li{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:.15rem 0}
+.w-threads li>span{flex:1}
+.w-dict p{flex-basis:100%;margin:.2rem 0}
+.w-link{background:none;border:0;color:var(--c-accent);padding:0;cursor:pointer;font:inherit;text-decoration:underline}
+/* --- web setup --- the setup walk (setup-walk.js) */
+.sw-steps{display:flex;flex-wrap:wrap;gap:.2rem .8rem;list-style:none;padding:0;margin:.4rem 0;font:.8rem Inter,system-ui,sans-serif}
+.sw-steps [aria-current="step"]{font-weight:700}
+.sw-row{margin-top:.5rem}
+.sw-meta{margin:.15rem 0 0;font:.78rem Inter,system-ui,sans-serif;color:var(--c-muted)}
+.sw-hint{display:block}
+.sw-new{font:600 .7rem Inter,system-ui,sans-serif;border:1px solid var(--c-accent);color:var(--c-accent);border-radius:4px;padding:0 .3rem;margin-left:.3rem}
+.sw-changes{padding-left:1.1rem}
+.sw-skip{margin-top:.8rem}
+/* --- custom theme --- the theme editor (writing.js drawCustom) */
+.ws-custom{border:1px solid var(--c-line);border-radius:8px;padding:.2rem .7rem .6rem;margin-top:.5rem}
+.ws-colours{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.3rem .8rem;margin-top:.4rem}
+.ws-colour{display:flex;gap:.5rem;align-items:flex-end}
+.ws-colour input[type=color]{width:44px;height:44px;padding:0;border:1px solid var(--c-line);border-radius:8px;background:none;flex:none}
+.ws-colour>div{flex:1;min-width:0}
+.ws-preview{border-radius:8px;padding:.8rem;margin-top:.6rem}
+.ws-preview-sheet{border:1px solid;border-radius:6px;padding:.6rem .8rem;font-family:var(--fbody,Georgia,serif)}
+.ws-preview-sheet p{margin:.3rem 0}
+.ws-preview-title{font-weight:700}
+.ws-preview-meta{font-size:.8rem}
+.ws-preview-gen{outline:1px solid;border-radius:3px;padding:0 .15rem}
+.ws-share{margin-top:.6rem}
+.ws-share summary{cursor:pointer;font:600 .8rem Inter,system-ui,sans-serif}
 /* Where things are: the Blyg hub (hub.js; the phone's fourth tab, the
    desk's Blyg view), the rows of named actions (the desk's over the
    editor, the phone's under a post you read and under the Read tab's
@@ -838,12 +890,15 @@ html[data-layout="phone"] .w-sheet .w-acts button{min-height:38px}
 .hub-row { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 52px; padding: .55rem .5rem; text-align: left; cursor: pointer;
   border: 0; border-top: 1px solid var(--c-line); background: none; color: inherit; font: inherit; border-radius: 0; }
 .hub section .hub-row:last-child { border-bottom: 1px solid var(--c-line); }
+a.hub-row { color: inherit; text-decoration: none; } /* --- parity WP10 --- the backup row is a download link */
 .hub-row:hover, .hub-row:focus-visible { background: color-mix(in srgb, var(--c-sel) 70%, transparent); }
 .hub-ico { flex: none; width: 2rem; height: 2rem; border-radius: 8px; display: inline-grid; place-items: center; font-size: 1.05rem;
   background: color-mix(in srgb, var(--c-accent) 12%, transparent); color: var(--c-accent); }
 .hub-l { flex: 1; min-width: 0; }
 .hub-l b { display: block; font-weight: 600; }
 .hub-l small { display: block; color: var(--c-muted); font-size: .8rem; }
+.hub-l small.hub-beta { margin-top: 2px; }
+.hub-l small.hub-beta code { font-size: .75rem; overflow-wrap: anywhere; }
 .hub-key { flex: none; }
 .hub-go { flex: none; color: var(--c-muted); font-size: 1.2rem; }
 .hub-themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .4rem; }
@@ -899,6 +954,10 @@ html[data-layout="phone"] .w-sheet .w-acts button{min-height:38px}
 #phone .tab { font-size: .7rem; }
 /* The hub is for settling things, not capturing them: no ＋ over its list. */
 #phone[data-view="blyg"] .fab { display: none; }
+/* --- web setup --- the studio's setup / what's-new banner */
+.hub-setup { border: 1px solid var(--c-accent); border-radius: 10px; padding: .6rem .8rem; margin: .4rem 0 .6rem; }
+.hub-setup p { margin: 0 0 .5rem; }
+.hub-btn.pri { border-color: var(--c-accent); color: var(--c-accent); }
 /* --- web-agentic --- The Agentic feed's edition (web-reading.js, its --- web-agentic --- part): a masthead,
    sections of cards, the assistant's words set apart (✦, italic). */
 .ag-edition { padding: 14px 18px 28px; font-family: var(--fbody); color: var(--c-ink); }

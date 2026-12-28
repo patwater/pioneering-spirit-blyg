@@ -28,6 +28,7 @@ import { CHANGE_CATEGORIES, composeNote, noteIsGenerated, recategorize, type Cha
 import type { GenerationSource, ListItemsResponses, Version } from '../../sdk/dist/browser.js';
 import { BlyggerApi, BlyggerApiError, unwrap } from '../../sdk/dist/browser.js';
 import type { DraftCounterContext, EditorBarContext } from './extension-api.ts';
+import { useUnresolvedSources } from './unresolved-sources.ts';
 import type { Detail } from './data.ts';
 import { client, items, itemVersions, itemPrivateVersions, itemSummary, itemDetail, createDraftAction, settings as settingsCollection, listViews, preloadView } from './data.ts';
 import {
@@ -65,8 +66,11 @@ import { insertLink, isUrl, linkToast } from './links.ts';
 import { itemTitle, permalink, plainText, textWithLink } from './plain-text.ts';
 import { OcrScan } from './ocr.tsx';
 import { addStubQuote, passageCount, quoteCount, stubQuoteForm, withStubQuote } from './stub-quote.ts';
-import { CodeBlock, Quote, EnterFocus, Formula, ExitFocus, Image as ImageIcon, IndentIn, IndentOut, LineBreak, LinkIcon, More, Scan, Sparkle, Swap } from './icons.tsx';
+import { CodeBlock, Quote, EnterFocus, Formula, ExitFocus, Image as ImageIcon, IndentIn, IndentOut, LineBreak, LinkIcon, More, Scan, Sparkle } from './icons.tsx';
 import { SearchBox, SearchResults, store, stored } from './search.tsx';
+import { clipBytes, clipUrls, pinClipNote } from './pin-warning.ts';
+import { mayUpload, planUpload, UPLOAD_ACCEPT } from './clip-check.ts';
+import { pickPoster } from './poster-frame.ts';
 import './authoring.css';
 
 type Kind = 'fragment' | 'thread';
@@ -436,7 +440,7 @@ function useTextTools(
 }
 type TextTools = ReturnType<typeof useTextTools>;
 /**
- * The tool row: attach image, link, scan, the bracket forms and TK, plus a
+ * The tool row: attach image or video, link, scan, the bracket forms and TK, plus a
  * screen's own. One row of small line icons (.act, a 40px target each); each
  * keeps its words as its accessible name and its hover text as its title.
  * The bracket forms are syntax and show their own glyphs.
@@ -476,7 +480,7 @@ function ToolRow({
 }) {
   return (
     <div className={className}>
-      <Tooltip label="Upload an image and insert it at the cursor">
+      <Tooltip label="Upload an image or a short video clip and insert it at the cursor">
         <Button
           id={attachId}
           className="act icon-only tool"
@@ -484,7 +488,7 @@ function ToolRow({
           onClick={attach}
         >
           <ImageIcon />
-          <span className="sr-only">attach image</span>
+          <span className="sr-only">attach image or video</span>
         </Button>
       </Tooltip>
       <Tooltip label="Read a URL from the clipboard, strip its trackers, and insert it at the cursor — or over the selected text">
@@ -681,6 +685,7 @@ function useUpload(
   textarea: React.RefObject<HTMLTextAreaElement | null>,
   setText: (text: string) => void,
   write: ReturnType<typeof createDraftAction>,
+  failed?: (remaining: string) => Promise<void>,
 ) {
   const input = useRef<HTMLInputElement>(null);
   const action = useAction();
@@ -693,31 +698,53 @@ function useUpload(
     const el = textarea.current;
     return el ? { start: el.selectionStart, end: el.selectionEnd } : { start: current().length, end: current().length };
   };
-  const upload = async (picked: File, at: { start: number; end: number }) => {
+  const settings = useSettings();
+  const upload = async (picked: File, at: { start: number; end: number }, clip: boolean) => {
     const itemId = typeof id === 'function' ? await id() : id;
     const token = uploadToken(picked.name || 'image');
     const placed = insertBlock(current(), at.start, at.end, token);
     setText(placed.text);
     try {
-      // Large photos go up smaller (ROADMAP row 10), while the placeholder holds the spot.
-      const file = await shrinkImage(picked);
+      // Large photos go up smaller (ROADMAP row 10), while the placeholder holds the spot;
+      // a clip goes up as it is, with an interior frame as its poster when the browser can draw one.
+      const file = clip ? picked : await shrinkImage(picked);
+      const still = clip ? await pickPoster(picked) : null;
+      const poster = still ? new File([still], 'poster.jpg', { type: 'image/jpeg' }) : undefined;
       const media = itemId
-        ? await write({ type: 'upload', file, inline: true })
-        : await uploadMedia({ file, inline: 'true' });
+        ? await write({ type: 'upload', file, inline: true, ...(poster ? { poster } : {}) })
+        : await uploadMedia({ file, inline: 'true', ...(poster ? { poster } : {}) });
       setText(current().replace(token, `![](${media.url})`));
       setAttached(media.url);
     } catch (error) {
       const now = current();
       const i = now.indexOf(token);
-      if (i >= 0) setText(now.slice(0, i) + now.slice(i + token.length));
+      const remaining = i >= 0 ? now.slice(0, i) + now.slice(i + token.length) : now;
+      if (i >= 0) setText(remaining);
+      // The caller settles what the failure leaves behind (the composer: a draft made only for it).
+      await failed?.(remaining).catch(() => undefined);
       throw error;
     }
   };
-  const uploadFiles = (files: Iterable<File>, at: { start: number; end: number }) => {
-    const images = [...files].filter((f) => f.type.startsWith('image/'));
-    if (!images.length) return false;
+  /**
+   * Every file handed here is sent or named with the reason it was not (session 106: an
+   * iPad clip refused with no word). A paste is the exception: it counts only images and
+   * videos, and a clipboard holding text and none the studio takes is a text paste, left to
+   * the textarea.
+   */
+  const uploadFiles = (files: Iterable<File>, at: { start: number; end: number }, paste?: { text: boolean }) => {
+    // A paste answers only for the images and videos on the clipboard: any other file (a
+    // text file copied in Finder) is not an upload, so the textarea keeps that paste.
+    const handed = paste ? [...files].filter((file) => mayUpload(file) || /^(image|video)\//.test(file.type)) : [...files];
+    if (!handed.length) return false;
+    if (paste?.text && !handed.some(mayUpload)) return false;
     void action.run(async () => {
-      for (const file of images) await upload(file, at);
+      const refused: string[] = [];
+      for (const file of handed) {
+        const plan = await planUpload(file, { clipMb: settings?.videoClipMb ?? 7, clipsMax: settings?.videoClipsMax ?? 100 });
+        if (plan.send) await upload(plan.file, at, plan.file.type.startsWith('video/'));
+        else refused.push(plan.message);
+      }
+      if (refused.length) throw new Error(refused.join(' '));
     });
     return true;
   };
@@ -757,7 +784,7 @@ function useUpload(
     },
     textareaProps: {
       onPaste: (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
-        if (uploadFiles(event.clipboardData.files, caret())) event.preventDefault();
+        if (uploadFiles(event.clipboardData.files, caret(), { text: Boolean(event.clipboardData.getData('text/plain')) })) event.preventDefault();
       },
       onDragOver: (event: React.DragEvent<HTMLTextAreaElement>) => {
         if ([...event.dataTransfer.items].some((i) => i.kind === 'file')) event.preventDefault();
@@ -770,7 +797,7 @@ function useUpload(
       <input
         ref={input}
         type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"
+        accept={UPLOAD_ACCEPT}
         hidden
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -1138,7 +1165,27 @@ export function Compose({ q }: { q?: string } = {}) {
     setText(next);
     setSaved(false);
   };
-  const upload = useUpload(save, input, change, write);
+  // An upload from an empty composer first saves a draft to attach to. If the upload then fails,
+  // that draft holds nothing but the placeholder autosave stored while it ran, and autosave never
+  // stores empty text, so it stayed as a draft reading "uploading…" (session 106, an iPad clip
+  // refused as too big). A draft made for a failed upload into an empty composer is deleted.
+  const madeForUpload = useRef(false);
+  const uploadTarget = async () => {
+    const had = current.current.id;
+    const savedId = await save();
+    madeForUpload.current = !had && !!savedId;
+    return savedId;
+  };
+  const uploadFailed = async (remaining: string) => {
+    if (!madeForUpload.current || remaining.trim() || !current.current.id) return;
+    madeForUpload.current = false;
+    await write({ type: 'delete' });
+    setId(undefined);
+    current.current.id = undefined;
+    setDraftKey((key) => key + 1);
+    setSaved(false);
+  };
+  const upload = useUpload(uploadTarget, input, change, write, uploadFailed);
   const tools = useTextTools(input, change);
   const setKindTo = (value: Kind) => {
     setKind(value);
@@ -1285,6 +1332,7 @@ export function Compose({ q }: { q?: string } = {}) {
             {action.warning}
           </p>
         ) : null}
+        <UnresolvedSources id={id} />
       </div>
       {tools.sheet}
       {totals?.all ? (
@@ -1347,6 +1395,18 @@ export function Compose({ q }: { q?: string } = {}) {
     </>
   );
 }
+/** Named impyrt sources the last save could not resolve: one wording, whatever the reason (studio#211). */
+function UnresolvedSources({ id }: { id: string | undefined }) {
+  const names = useUnresolvedSources(id);
+  if (!names.length) return null;
+  return (
+    <p role="status" className="publish-warning" data-warning="unresolved-sources">
+      {names.length === 1 ? 'A named source was' : `${names.length} named sources were`} not found, so{' '}
+      {names.length === 1 ? 'it is' : 'they are'} not recorded: {names.join(', ')}. The text is saved.
+    </p>
+  );
+}
+
 function rowDot(item: Row) {
   if (item.status === 'withdrawn') return 'withdrawn';
   if (item.status === 'private') return 'private';
@@ -1625,6 +1685,7 @@ function ItemRow({
               {action.warning}
             </p>
           ) : null}
+          <UnresolvedSources id={item.id} />
           <div className="actions">
             {item.kind === 'fragment' && item.status !== 'withdrawn' ? (
               <Button
@@ -2294,9 +2355,11 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
       if (!(await save())) return;
       return fn();
     });
-  const switchKind = () => write({ type: 'update', changes: {
-    kind: item.kind === 'fragment' ? 'thread' : 'fragment',
-  } });
+  // The same words as the composer's control (studio#212): it names the kind
+  // asked for, so pressing the current one does nothing.
+  const setKindTo = (value: Kind) => {
+    if (value !== item.kind) operation(() => write({ type: 'update', changes: { kind: value } }));
+  };
   const restore = async (version: number, discardChanges = false) => {
     // A published version holds no comments, so going back to one loses them.
     const notes = parseComments(text).ranges.length ? ' Your comments to self in this draft go too.' : '';
@@ -2399,10 +2462,14 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
     if (draft.current!.revision === revision) edit(result.contentMd);
   };
   const pin = async (version: number) => {
+    // A pin keeps the version's clips forever too (session 106): say how much, before it is promised.
+    const clips = await unwrap(BlyggerApi.getVersion({ client, path: { id: item.id, v: version } }))
+      .then(async (found) => pinClipNote(await Promise.all(clipUrls(found.contentHtml, location.origin).map((url) => clipBytes(url)))))
+      .catch(() => 'The studio could not check this version for video clips; a pin keeps any it has forever.');
     if (
       !(await confirm({
         title: `Pin v${version}? This is irrevocable — it stays fetchable forever, even past withdrawal.`,
-        ok: 'pin',
+        ...(clips ? { body: clips, ok: 'pin with clips', cancel: "don't pin" } : { ok: 'pin' }),
       }))
     )
       return;
@@ -2525,11 +2592,6 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
           description: 'keep a version only you can see; publishing makes it public as v1',
           disabled: action.busy,
           onSelect: () => void keepPrivately(),
-        },
-        item.version === 0 && {
-          icon: '⇄',
-          label: `make this a ${isThread ? 'fragment' : 'thread'}`,
-          onSelect: () => operation(switchKind),
         },
         isPublic && {
           icon: '↗',
@@ -2678,6 +2740,7 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
             {action.warning}
           </p>
         ) : null}
+        <UnresolvedSources id={item.id} />
         {!writingInFocus && preview?.unresolvedHandles?.length ? (
           <p role="status" className="publish-warning">
             {preview.unresolvedHandles.map((h) => `@${h}`).join(', ')} {preview.unresolvedHandles.length === 1 ? 'is' : 'are'} not in your
@@ -2720,6 +2783,15 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
           fork of {item.forkedFrom.id} v{item.forkedFrom.version}
         </p>
       ) : null}
+      {item.version === 0 ? (
+        <ToggleGroup className="kind-toggle" aria-label="kind" value={[item.kind]}>
+          {(['fragment', 'thread'] as const).map((value) => (
+            <Toggle key={value} data-kind={value} value={value} onClick={() => setKindTo(value)}>
+              {value}
+            </Toggle>
+          ))}
+        </ToggleGroup>
+      ) : null}
       <ToggleGroup className="pane-toggle" aria-label="pane" value={[pane]}>
         {(['draft', 'preview'] as const).map((value) => (
           <Toggle
@@ -2743,18 +2815,6 @@ function Editor({ item, onDiscarding }: { item: Detail; onDiscarding?: (active: 
           className="ed-tools"
           input={input}
         >
-          {item.version === 0 ? (
-            <Tooltip label={`make this a ${isThread ? 'fragment' : 'thread'}`}>
-              <Button
-                className="act icon-only tool"
-                data-action="switch-kind"
-                onClick={() => operation(switchKind)}
-              >
-                <Swap />
-                <span className="sr-only">make this a {isThread ? 'fragment' : 'thread'}</span>
-              </Button>
-            </Tooltip>
-          ) : null}
           <Tooltip label="Wrap the selected text as machine-generated text from another tool">
             <Button
               id="tk-impyrt-btn"

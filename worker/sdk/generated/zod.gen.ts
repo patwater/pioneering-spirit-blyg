@@ -140,7 +140,8 @@ export const zItem = z.object({
         'default',
         'show',
         'hide'
-    ])
+    ]),
+    unresolvedSources: z.array(z.string()).optional()
 });
 
 export const zSyndicationEntry = z.object({
@@ -229,6 +230,9 @@ export const zSettings = z.object({
         z.literal(100),
         z.literal(250)
     ]),
+    videoClipMb: z.int().gte(1).lte(500),
+    videoClipMbCeiling: z.int().gte(1).optional(),
+    videoClipsMax: z.int().gte(0).lte(100000),
     agenticTitle: z.string(),
     readerMarkRead: z.enum([
         'seen',
@@ -1283,6 +1287,7 @@ export const zGetItemResponse = z.object({
         'show',
         'hide'
     ]),
+    unresolvedSources: z.array(z.string()).optional(),
     pins: z.array(z.object({
         version: z.int().gt(0),
         kind: z.enum(['fragment', 'thread'])
@@ -1550,7 +1555,8 @@ export const zUploadMediaBody = z.object({
     itemId: z.string().optional(),
     expectedRevision: z.number().optional(),
     alt: z.string().optional(),
-    inline: z.enum(['true', 'false']).optional()
+    inline: z.enum(['true', 'false']).optional(),
+    poster: z.string().optional()
 }).strict();
 
 export const zUploadMediaResponse = z.union([
@@ -1659,6 +1665,8 @@ export const zUpdateSettingsBody = z.object({
         z.literal(100),
         z.literal(250)
     ]).optional(),
+    videoClipMb: z.int().gte(1).lte(500).optional(),
+    videoClipsMax: z.int().gte(0).lte(100000).optional(),
     agenticTitle: z.string().optional(),
     readerMarkRead: z.enum([
         'seen',

@@ -465,7 +465,7 @@ button.link { background: none; border: none; padding: 0; font: inherit; color: 
 }
 .tab.is-active { color: var(--pencil); font-weight: 600; }
 .tab .count { position: absolute; top: 5px; left: 50%; margin-left: 6px; min-width: 16px; height: 16px; background: var(--alert); color: #fff; border-radius: 999px; font-size: .6rem; display: grid; place-items: center; padding: 0 4px; font-weight: 700; }
-.tab .flag { position: absolute; top: 7px; left: 50%; margin-left: 8px; width: 8px; height: 8px; border-radius: 999px; background: var(--warn); }
+.tab .tab-flag { position: absolute; top: 7px; left: 50%; margin-left: 8px; width: 8px; height: 8px; border-radius: 999px; background: var(--warn); }
 /* The editor hides the tab bar (useChrome({ tabs: false })) and shows its own. */
 .actionbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; gap: 8px;
@@ -608,3 +608,21 @@ main.login .btn { width: 100%; }
 /* A signal's target shows its opening as written (0.80.0), on one line. */
 .signal-target img { height: 1.2em; width: auto; vertical-align: middle; }
 .signal-target math { display: inline; }
+/* More / less like this: line arrows have nothing to fill, so pressed also thickens the stroke. */
+.act.thumb[aria-pressed=true] .ico { stroke-width: 2.5; }
+
+/* A clip in a one-line or excerpt surface (session 106) is a still the size its image
+   would be, not a player: it sat at full size inside the row's button, and pressing play
+   opened the item. It shows its poster (or first frame); the row, not the clip, takes the
+   click. Images in the same places: authoring.css, picker.css, search.css, reading.css. */
+:is(.item-title, .item-excerpt, .tk-sources q, .signal-target, .edition-headline-text) video {
+  height: 1.2em; width: auto; vertical-align: middle; pointer-events: none; border-radius: 2px;
+}
+.edition-headline-text video { height: 1.6em; }
+:is(.picker-excerpt, .search-excerpt, .edition-excerpt, .in-response-to .irt-excerpt) video {
+  max-height: 4em; width: auto; max-width: 100%; pointer-events: none; border-radius: 4px;
+}
+:is(.item-title, .item-excerpt, .tk-sources q, .signal-target, .edition-headline-text,
+    .picker-excerpt, .search-excerpt, .edition-excerpt, .in-response-to .irt-excerpt) video::-webkit-media-controls {
+  display: none !important;
+}
