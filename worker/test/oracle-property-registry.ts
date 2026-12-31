@@ -75,6 +75,9 @@ export const workerOracleProperties = [
   "imported-html-security",
   "item-lifecycle",
   "item-lifecycle-witnesses",
+  "merge-held",
+  "merge-in",
+  "merge-mention",
   "stale-threads",
   "refresh-run",
   "refresh-schedule",
@@ -172,11 +175,13 @@ export const workerOracleProperties = [
   "request-body-security",
   "rest-permissions",
   "review-content-security",
+  "archive-rows",
   "token-header-security",
   "work-admission-security"
 ] as const;
 
 export const studioOracleProperties = [
+  "merge-contract",
   "impyrt-grammar",
   "upload-plan",
   "mutant-project-type-validity",

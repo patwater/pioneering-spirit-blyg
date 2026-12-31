@@ -3,7 +3,7 @@
 // IndexedDB. serve.sh stamps BUILD and FILES at build time, so each build
 // gets a fresh cache and the old one is dropped once the new one is ready.
 
-const BUILD = '4a8ed894b4bb';
+const BUILD = 'eda41c4a7f36';
 const FILES = ["address-book.js","app.js","burrow.css","catch-up.js","clip-poster.js","core.js","count-read.js","desk.js","env.js","fonts/et-book-bold-line-figures.ttf","fonts/et-book-display-italic-old-style-figures.ttf","fonts/et-book-roman-line-figures.ttf","format-row.js","hub.js","icons/icon-180.png","icons/icon-192.png","icons/icon-512.png","icons/icon.svg","image-shrink.js","index.html","keys.js","live.js","manifest.webmanifest","net.js","parity.js","phone.js","pkg/blyg_web.js","pkg/blyg_web_bg.wasm","responses.js","setup-walk.js","signals.js","stub.js","trash.js","web-reading.js","writing.js"];
 const CACHE = `burrow-web-${BUILD}`;
 

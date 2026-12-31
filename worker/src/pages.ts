@@ -16,9 +16,11 @@ import { blygItemUrl } from "./importer/util.ts";
 import { isBlygStub, parseStoredCite, parseStoredFork, parseStoredStub } from "./stub.ts";
 import { displayStubUrl } from "./stub-page.ts";
 import { linkLabel } from "./link-label.ts";
+import { ownTargetAcknowledges } from "./merge.ts";
+import { parseMergedInto } from "./merge-refs.ts";
 import { excerptFromHtml, plainTextFromHtml } from "./markdown.ts";
 import { clampText, leadingHeading, stripTransclusionQuotes } from "./preview.ts";
-import { authoredKind, getMedia, itemShowsResponses, listVersionMedia, publishedVersion } from "./model.ts";
+import { authoredKind, getItem, getMedia, itemShowsResponses, listArchive, listVersionMedia, publishedVersion } from "./model.ts";
 import type { ItemRow, MediaRow, Settings, SubscriptionRow, Transclusion, VersionRow } from "./types.ts";
 import { loadFeedData, sourceKey, type FeedCardData, type FeedProvenance, type FeedItem } from "./public-feed.ts";
 import { WEBMENTION_PATH } from "./types.ts";
@@ -26,7 +28,8 @@ import { meaningful, ownChangelog, ownSubject, storedSummary, type ChangelogEntr
 import { httpsUrl, listSyndication, type SyndicationEntry } from "./syndication.ts";
 import { attachmentHtml, escapeHtml, escapeHref, formatDateIn, unplacedMedia, visibleMedia } from "./util.ts";
 import { graphemePrefix } from "./text.ts";
-import { EMBED_CSS, EMBED_SCRIPT } from "./embeds.ts";
+import { EMBED_CSS, EMBED_SCRIPT, firstYoutubeThumbnail } from "./embeds.ts";
+import { posterKey } from "./media-poster.ts";
 import { DATA_CARD_CSS } from "./data-cards.ts";
 
 
@@ -1740,24 +1743,47 @@ ${lines.join("\n")}
 </section>`;
 }
 
-async function withdrawnBlock(db: D1Database, item: ItemRow, mount: string, tz: string): Promise<string> {
+async function withdrawnBlock(db: D1Database, item: ItemRow, mount: string, tz: string, origin: string): Promise<string> {
   const isThread = (await authoredKind(db, item)) === "thread";
   return `<article class="fragment withdrawn"><p>This item was withdrawn.</p>
+${await mergedIntoLine(db, item, origin)}
 ${forkLineage(item, tz)}
 ${itemMeta(item, null, await pinnedVersions(db, item.id), mount, isThread, tz)}
 </article>`;
 }
 
 /**
- * og:image for an item page: its first image. With none, the avatar, so a
+ * Where a merged item's words went (spec 0.4 §16.17 rule 3): shown only when
+ * the endcap names a version and that item, still published, says in its own
+ * changelog that it took them. One hop; with no acknowledgement, nothing.
+ */
+async function mergedIntoLine(db: D1Database, item: ItemRow, origin: string): Promise<string> {
+  const into = parseMergedInto((await publishedVersion(db, item))?.merged_into_json);
+  if (!into || into.origin !== origin || !(await ownTargetAcknowledges(db, into.id, origin, item.id))) return "";
+  // Acknowledged means published, so the item is there.
+  const target = (await getItem(db, into.id))!;
+  const kind = await authoredKind(db, target);
+  const label = linkLabel((await publishedVersion(db, target))?.content_html ?? "", kind);
+  return `<p class="merged-into">Merged into <a href="${escapeHref(blygItemUrl(origin, kind, target.id, null))}">${escapeHtml(label)}</a> at v${into.version}.</p>`;
+}
+
+/**
+ * og:image for an item page: its first image; with none, a clip's poster
+ * frame, then the thumbnail of a YouTube link the page shows as a player
+ * (session 110: a video post unfurled with the avatar). With none of those, the avatar, so a
  * text-only item still unfurls with the blyg's face on it, unless the owner
  * turned that off (`social_avatar`, session 96); then it is a text card. The
  * avatar is marked as such, so the card stays small (metaTags). Site-wide
  * pages (home, archive) always use the avatar: there it is the subject.
  */
-async function socialImage(db: D1Database, settings: Settings, media: MediaRow[], origin: string, post = true): Promise<Pick<PageMeta, "image" | "imageIsAvatar">> {
-  const first = media.find((m) => m.mime.startsWith("image/")); // a clip is never a card image (row 190)
+async function socialImage(db: D1Database, settings: Settings, media: MediaRow[], origin: string, post = true, html = ""): Promise<Pick<PageMeta, "image" | "imageIsAvatar">> {
+  const first = media.find((m) => m.mime.startsWith("image/")); // a clip itself is never a card image (row 190)
   if (first) return { image: origin + first.r2_key };
+  // Its poster is: a JPEG served beside the clip with the clip's visibility.
+  const still = media.map((m) => (m.mime.startsWith("video/") ? posterKey(m.r2_key) : null)).find((key) => key);
+  if (still) return { image: origin + still };
+  const youtube = firstYoutubeThumbnail(html);
+  if (youtube) return { image: youtube };
   if (post && !settings.social_avatar) return {};
   const avatar = settings.avatar_media_id ? await getMedia(db, settings.avatar_media_id) : null;
   return avatar ? { image: origin + avatar.r2_key, imageIsAvatar: true } : {};
@@ -2116,7 +2142,7 @@ export async function permalinkPage(db: D1Database, settings: Settings, item: It
   if (item.kind === "withdrawn") {
     return layout(
       `withdrawn — ${settings.site_title}`,
-      await blygPage(db, settings, mount, await withdrawnBlock(db, item, mount, settings.timezone)),
+      await blygPage(db, settings, mount, await withdrawnBlock(db, item, mount, settings.timezone, origin)),
       mount,
       withdrawnMeta(settings, url, alternateJson, webmention, origin),
     );
@@ -2136,7 +2162,7 @@ ${await responsesSection(db, item, settings, mount)}`);
     alternateJson,
     webmention,
     type: "article",
-    ...(await socialImage(db, settings, visibleMedia(media, latest?.content_html ?? ""), origin)),
+    ...(await socialImage(db, settings, visibleMedia(media, latest?.content_html ?? ""), origin, true, latest?.content_html ?? "")),
     siteName: settings.site_title,
     feedUrl: `${origin}feed.xml`,
     feedTitle: settings.site_title,
@@ -2153,7 +2179,7 @@ export async function threadPage(db: D1Database, settings: Settings, item: ItemR
   if (item.kind === "withdrawn") {
     return layout(
       `withdrawn — ${settings.site_title}`,
-      await blygPage(db, settings, mount, await withdrawnBlock(db, item, mount, settings.timezone)),
+      await blygPage(db, settings, mount, await withdrawnBlock(db, item, mount, settings.timezone, origin)),
       mount,
       withdrawnMeta(settings, url, alternateJson, webmention, origin),
     );
@@ -2175,7 +2201,7 @@ ${await responsesSection(db, item, settings, mount)}`);
     alternateJson,
     webmention,
     type: "article",
-    ...(await socialImage(db, settings, visibleMedia(media, latest?.content_html ?? ""), origin)),
+    ...(await socialImage(db, settings, visibleMedia(media, latest?.content_html ?? ""), origin, true, latest?.content_html ?? "")),
     siteName: settings.site_title,
     feedUrl: `${origin}feed.xml`,
     feedTitle: settings.site_title,
@@ -2258,23 +2284,22 @@ ${noteHtml}
   });
 }
 
-export async function archivePage(db: D1Database, settings: Settings, items: ItemRow[], mount: string, origin: string): Promise<string> {
+export async function archivePage(db: D1Database, settings: Settings, mount: string, origin: string): Promise<string> {
   const tz = settings.timezone;
   const rows: string[] = [];
-  for (const item of items) {
+  for (const { item, latest, kind } of await listArchive(db)) {
     // A withdrawn row is a link like any other: the endcap page is a real,
     // permanent URL (§2.8) and is where a reader learns which versions stay
     // citable. Its authored kind picks the route — `kind` is 'withdrawn' by
     // then, so it cannot say whether this was a fragment or a thread.
     if (item.kind === "withdrawn") {
-      const href = `${mount}/${(await authoredKind(db, item)) === "thread" ? "t" : "f"}/${item.id}/`;
+      const href = `${mount}/${kind === "thread" ? "t" : "f"}/${item.id}/`;
       rows.push(
         `<li class="withdrawn"><span class="row-main"><a href="${href}">withdrawn</a></span><span class="meta">${formatDate(item.updated, tz)}</span></li>`,
       );
       continue;
     }
     const isThread = item.kind === "thread";
-    const latest = await publishedVersion(db, item);
     // The archive was the fourth surface that names an item and the one #46
     // did not reach, so a titled item listed as "On Protocols Protocols are
     // the thin layer where…" — the heading, then the heading again as the
